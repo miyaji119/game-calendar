@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193d35">
+  <title>快捷指令配置 · 活动手账</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/lifecycle.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#setup">跳到配置步骤</a>
+  <header class="masthead page-width"><a class="brand" href="/">活动手账<span class="brand-dot">.</span></a><a class="guide-link" href="/">← 返回活动日历</a></header>
+  <main class="page-width shortcut-doc" id="setup">
+    <p class="eyebrow">WRITE TO THE CALENDARS YOU ALREADY HAVE</p>
+    <h1>每个游戏，<br>回到自己的日历。</h1>
+    <p>网页无法取得 iPhone 的日历权限，也不能通过 .ics 指定已有日历。下面用 Apple 自带“快捷指令”读取活动手账数据，按游戏写入你已经建立的日历。<strong>需要手动创建一次快捷指令；网页按钮只负责运行它，不会自动安装。</strong></p>
+    <div class="notice warning">请先用一条真实活动和测试日历验证，再绑定正式游戏日历。虚构示例会返回 <code>demo: true</code>，必须先确认。当前未经过实机 iPhone 验证，动作名称、全天结束日和权限提示可能随 iOS 版本不同。</div>
+    <p id="lifecycle-note" class="small-note" role="status" hidden></p>
+
+    <h2>01 / 先选真实日历，不只是填名字</h2>
+    <p>新建快捷指令，名称设为 <strong>活动手账写入已有日历</strong>。在后面的五个分支中，点击“添加新日程”操作的“日历”参数，<strong>从系统选择器选中已有日历</strong>，不要使用“每次询问”、默认日历或文本名称代替日历对象。</p>
+    <p><strong>已配置旧版？直接将原快捷指令重命名为“活动手账写入已有日历”，不要另建一份。</strong>保留原操作、日历映射和备注里的去重标记；个人自动化中确认仍运行这同一个快捷指令。项目改名不会重置筛选、修改已有日历或产生新的活动标识，数据地址不变。</p>
+    <ul class="mapping-list">
+      <li class="genshin"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/genshin.jpg" alt="" width="24" height="24" loading="lazy"></span>原神 <code>genshin</code></span><span>→ 你已建的原神日历</span></li>
+      <li class="hsr"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/hsr.jpg" alt="" width="24" height="24" loading="lazy"></span>崩坏：星穹铁道 <code>hsr</code></span><span>→ 你已建的星穹铁道日历</span></li>
+      <li class="zzz"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/zzz.jpg" alt="" width="24" height="24" loading="lazy"></span>绝区零 <code>zzz</code></span><span>→ 你已建的绝区零日历</span></li>
+      <li class="hi3"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/hi3.jpg" alt="" width="24" height="24" loading="lazy"></span>崩坏3 <code>hi3</code></span><span>→ 你已建的崩坏3日历</span></li>
+      <li class="tot"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/tot.jpg" alt="" width="24" height="24" loading="lazy"></span>未定事件簿 <code>tot</code></span><span>→ 你已建的未定事件簿日历</span></li>
+    </ul>
+    <p>日历名称可以不同；实际选中的日历对象才是目标。同名日历要核对所属账号；订阅日历只读，不能作为写入目标。首次运行需允许网络访问和日历<strong>完整访问</strong>，只允许添加无法读取旧日程去重。本工具不读取或上传你的手机日历。</p>
+
+    <h2>02 / 读取并校验数据</h2>
+    <ol>
+      <li>在活动手账主页选好游戏、参与场景、类型和呈现方式，复制“快捷指令数据地址”。场景按实际参与方式分类，不按公告发布平台；筛选游戏内会排除社媒 / 网页 / 线下及未分类活动。手机须能访问电脑局域网 IP 或公网 HTTPS；<code>127.0.0.1</code> 不能用于连接电脑。</li>
+      <li>添加“如果”：<strong>快捷指令输入有任何值</strong>时，用输入作为地址；否则用一个“URL”操作保存上一步复制的地址。两种结果都赋给变量 <code>数据地址</code>。这样既能从网页启动，也能独立运行。</li>
+      <li>添加“获取 URL 内容”，URL 为 <code>数据地址</code>，方法 GET；再“从输入中获取词典”。保存结果为 <code>响应</code>。网络失败应停止，不能回退到旧数据。</li>
+      <li>用“获取词典值”读取 <code>ok</code> 和 <code>schema_version</code>。如果 <code>ok</code> 不为真或版本不为 <code>1</code>，“显示提醒”后“停止此快捷指令”。不要把错误响应当空数组。</li>
+      <li>读取 <code>demo</code>；为真时先“显示提醒”提示“虚构示例，只允许写入测试日历”，显示取消按钮，取消即停止。</li>
+      <li>读取 <code>events</code>，添加“重复每一项”。把当前重复项保存为 <code>活动</code>。没有活动时直接结束，<strong>不清空任何日历</strong>。</li>
+    </ol>
+    <p>网页启动地址不包含关键词和日期范围，避免每日自动化只导入固定某一天。若自行添加 <code>from</code> / <code>to</code>，请留意这是固定日期。API 在数据源失败或使用失败后的缓存时返回 503，暂停写入。</p>
+
+    <h2>03 / 五个分支，自动分流</h2>
+    <p>在“重复每一项”里面读取 <code>活动.game</code>。添加五个独立“如果”：依次判断等于 <code>genshin</code>、<code>hsr</code>、<code>zzz</code>、<code>hi3</code>、<code>tot</code>。每个分支执行下一节的“去重并写入”，但固定选择该游戏对应的日历。</p>
+    <p><strong>同一分支的“查找日历日程”和“添加新日程”必须选择同一个日历。</strong>未匹配的游戏跳过并提示，不得回退到默认日历。新增自定义游戏时需要增加分支。<code>calendar_name</code> 只是名称提示，不会自动选日历。</p>
+
+    <h2>04 / 去重并写入（每个分支相同）</h2>
+    <details open>
+      <summary>找已有条目：按备注里的稳定标记，不按标题</summary>
+      <ol>
+        <li>读取 <code>活动.marker</code>、<code>活动.revision_marker</code>，分别保存为 <code>标记</code>、<code>版本标记</code>。</li>
+        <li>“查找日历日程”：日历等于此分支的目标日历。<strong>删除默认“接下来 7 天”等日期条件，关闭数量限制</strong>，不要按新标题或新开始时间查找，否则改名 / 改期会重复。如果系统要求日期条件，需使用覆盖所有既有导入条目的范围，而不是只有本次活动日期。</li>
+        <li>每条新活动开始时，先添加“无”（Nothing），用其输出“设置变量” <code>匹配列表</code>，清空上条活动的匹配。在内层“重复每一项”中，用“获取日历日程的详细信息”读取旧条目的“备注”。只有<strong>备注开头为完整 <code>标记</code></strong>的日程才视为本工具管理的条目。可用“如果备注开头是标记”，不要用标题包含或备注任意位置包含。把匹配的<strong>日程对象</strong>（不是备注）“添加到变量” <code>匹配列表</code>。</li>
+        <li>统计匹配数量：0 条进入添加；1 条进入更新；大于 1 条显示重复冲突并停止，不随意修改或删除。先人工处理已有重复后再运行。</li>
+      </ol>
+      <p>完整标记含数据源派生 UID、游戏和呈现方式；即使标题或时间变化仍保持稳定。旧 .ics 或手工日程没有标记，不会被接管，但可能与新条目并存；迁移前请先核对重复。</p>
+    </details>
+    <details open>
+      <summary>没有匹配：添加到这个游戏的已有日历</summary>
+      <p>先用两个“日期”操作，将模式设为“指定日期”，分别用 <code>活动.start</code>、<code>活动.end</code> 作为输入，保存为 <code>开始</code>、<code>结束</code>。精确时间含 UTC 时区；全天值是不带时区的本地 00:00，不要擅自追加 UTC。</p>
+      <p>“添加新日程”的字段：标题 = <code>活动.title</code>；开始 = <code>开始</code>；结束 = <code>结束</code>；日历 = 本分支选定的已有日历；备注 = <code>活动.notes</code>；关闭“显示编写表单”，避免每条都需确认。</p>
+      <p>读取 <code>活动.all_day</code>，用“如果”分别添加全天 / 非全天两种操作，且两者的日历、备注都要设置正确。若系统允许全天参数使用布尔变量，也可直接传入。<strong>全天 <code>end</code> 是排他结束日</strong>，例如 11 月 27 日至 12 月 3 日，结束为 12 月 4 日 00:00。若该 iOS 操作按“最后一天”解释全天结束日期，请改用 <code>end_date_inclusive</code>，先测试跨度，不要两者一起减一天。</p>
+      <p>提醒在“添加新日程”里设置一次：无提醒 / 提前 15 分钟 / 1 小时 / 1 天。网页“提前提醒”仅控制 ICS，不自动传给快捷指令。要截止提醒，网页选“只记录截止”。系统权限和通知设置仍会影响提醒。</p>
+    </details>
+    <details>
+      <summary>已有一条：内容没变就跳过，改期时原位更新</summary>
+      <ol>
+        <li>读取匹配日程的备注，如果包含本次完整 <code>版本标记</code>，直接跳过。版本是内容哈希，重启服务器不会让所有活动被误判为更新。</li>
+        <li>不同则使用“编辑日历日程”（部分版本显示“编辑日程”）分别更新标题、开始日期、结束日期、是否全天。先将新的时间用“日期”转换；若新开始晚于旧结束，先扩展结束时间，再设置开始和最终结束；若跨全天 / 非全天，先取消全天，再更新日期，最后设定新的全天状态。</li>
+        <li><strong>所有字段更新成功后，最后再把备注设为 <code>活动.notes</code></strong>，写入新版本标记。某一步失败应停止，不提前记录成功，不删掉旧条目重建。下次运行会再次尝试。</li>
+      </ol>
+      <p>快捷指令的编辑操作不提供通用的提醒修改参数；已有条目的提醒保留，想调整需在日历里修改。工具管理的标题、日期、全天状态和备注会在活动变更时覆盖，个人笔记请放在别处；不要删除备注首行标记。场景 / 类型分类变更会更新备注但保持去重标记。源中撤下的条目、取消勾选的游戏 / 场景 / 类型、旧呈现方式日程<strong>不会自动删除</strong>。</p>
+    </details>
+
+    <h2>05 / 配一次，之后自动运行</h2>
+    <p>先运行两次同一条测试活动，确认第二次不新增；修改数据标题 / 时间并等缓存刷新，再确认原条目更新；测试五个游戏各落入正确日历，以及全天跨度。正式使用前将所有添加 / 查找操作从测试日历改到对应的正式日历。</p>
+    <p>完成后，iPhone Safari 在活动手账主页点“写入已有游戏日历”，会运行这个已配置的快捷指令。还可以在“快捷指令 → 自动化”创建“每天某个时间 → 运行快捷指令”，选择“立即运行”（若版本支持）。请先交互运行完成权限授权，定时运行用快捷指令保存的数据地址，网页改筛选不会自动更新已保存地址。</p>
+    <p>自动化由 iPhone 执行，不是服务器定时任务。电脑停机、网络不可达、权限被撤销或 iOS 后台限制时可能失败。不要同时启动多次，查找与添加不是原子操作，并发可能产生重复。默认关闭最后一个网页会停服；定时自动化请在启动命令加 <code>--keep-running</code>。需要长期稳定更新，请使用可持续访问的 HTTPS 服务。</p>
+    <a class="setup-link" href="/">← 返回活动手账，复制数据地址</a>
+  </main>
+</body>
+</html>

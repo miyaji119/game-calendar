@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+config.json
+cache/
+data/events.json
+.test-deps/
+tests/
+design-docs/
+.DS_Store

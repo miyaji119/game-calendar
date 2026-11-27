@@ -1,0 +1,32 @@
+{
+  "retrieved_at": "2026-11-27",
+  "note": "游戏官方 App Store 中国区应用图标，仅用于识别游戏；商标及图像版权归米哈游等原权利人，不表示官方合作或授权。保留原始比例和颜色，网页不请求外部图片。",
+  "publisher": "Shanghai miHoYo YingTie Technology Co., Ltd.",
+  "icons": [
+    {
+      "game": "genshin", "name": "原神", "app_id": 1467190251,
+      "file": "genshin.jpg", "source": "https://apps.apple.com/cn/app/id1467190251",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/bf/ab/ae/bfabaee8-79c9-c80e-8cea-0aeb5a8f898d/AppIcon-0-0-1x_U007epad-0-1-85-220.png/100x100bb.jpg"
+    },
+    {
+      "game": "hsr", "name": "崩坏：星穹铁道", "app_id": 1523037824,
+      "file": "hsr.jpg", "source": "https://apps.apple.com/cn/app/id1523037824",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/79/96/83/7996837b-22e5-4eec-f395-150b8cfc3ca1/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg"
+    },
+    {
+      "game": "zzz", "name": "绝区零", "app_id": 1606359076,
+      "file": "zzz.jpg", "source": "https://apps.apple.com/cn/app/id1606359076",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/96/68/b9/9668b943-f1f8-8a86-57b0-978e1527b35f/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.jpg"
+    },
+    {
+      "game": "hi3", "name": "崩坏3", "app_id": 1143402987,
+      "file": "hi3.jpg", "source": "https://apps.apple.com/cn/app/id1143402987",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b2/54/9b/b2549b3c-6b8f-fd86-905f-e41d114094f9/AppIcon-1x_U007emarketing-0-10-0-85-220-0.png/100x100bb.jpg"
+    },
+    {
+      "game": "tot", "name": "未定事件簿", "app_id": 1507310279,
+      "file": "tot.jpg", "source": "https://apps.apple.com/cn/app/id1507310279",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/bd/c8/ad/bdc8ad3c-1bd5-debe-90b9-e67ea22578de/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/100x100bb.jpg"
+    }
+  ]
+}

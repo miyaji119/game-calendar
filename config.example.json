@@ -1,0 +1,13 @@
+{
+  "calendar_name": "活动手账 · 游戏活动",
+  "cache_seconds": 900,
+  "public_base_url": "",
+  "sources": [
+    {
+      "id": "my-mihoyo-events",
+      "name": "我的米哈游活动数据",
+      "file": "data/events.json",
+      "timezone": "Asia/Shanghai"
+    }
+  ]
+}

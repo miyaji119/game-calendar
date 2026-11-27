@@ -1,0 +1,15 @@
+{
+  "note": "以下均为虚构示例，仅演示导出效果，不代表官方游戏活动与版本时间。",
+  "events": [
+    {"id": "demo-genshin-banner-01", "game": "genshin", "title": "示例 · 角色祈愿", "type": "banner", "scope": "in_game", "start": "2026-11-25T10:00:00+08:00", "end": "2026-12-15T17:59:00+08:00", "description": "虚构卡池，仅用于测试日历。请以游戏内公告为准。"},
+    {"id": "demo-genshin-event-01", "game": "genshin", "title": "示例 · 提瓦特探索挑战", "type": "challenge", "scope": "in_game", "start": "2026-11-27T10:00:00+08:00", "end": "2026-12-08T03:59:00+08:00", "description": "虚构游戏内挑战，不是官方排期。"},
+    {"id": "demo-hsr-banner-01", "game": "hsr", "title": "示例 · 限定跃迁", "type": "banner", "scope": "in_game", "start": "2026-11-26T12:00:00+08:00", "end": "2026-12-16T11:59:00+08:00", "description": "虚构跃迁，仅演示跨日时间显示。"},
+    {"id": "demo-hsr-event-01", "game": "hsr", "title": "示例 · 社区转发抽奖", "type": "giveaway", "scope": "social", "start": "2026-11-28T04:00:00+08:00", "end": "2026-12-04T03:59:00+08:00", "description": "虚构社媒活动，可测试仅导入社区活动的筛选，不是官方排期。"},
+    {"id": "demo-zzz-version-01", "game": "zzz", "title": "示例 · 版本前瞻直播", "type": "livestream", "scope": "social", "start": "2026-11-29T19:30:00+08:00", "end": "2026-11-29T20:30:00+08:00", "description": "虚构直播时间，非真实版本前瞻。"},
+    {"id": "demo-zzz-event-01", "game": "zzz", "title": "示例 · 新艾利都网页签到", "type": "login", "scope": "web", "start": "2026-11-27", "end": "2026-12-04", "allDay": true, "description": "虚构网页全天活动。end 是排他结束日期，最后一天为 12 月 3 日。"},
+    {"id": "demo-hi3-banner-01", "game": "hi3", "title": "示例 · 女武神补给", "type": "banner", "scope": "in_game", "start": "2026-11-27T12:00:00+08:00", "end": "2026-12-11T12:00:00+08:00", "description": "虚构补给，仅用于测试崩坏3日历，不是官方排期。"},
+    {"id": "demo-hi3-event-01", "game": "hi3", "title": "示例 · 舰长限时挑战", "type": "challenge", "scope": "in_game", "start": "2026-11-28T10:00:00+08:00", "end": "2026-12-05T04:00:00+08:00", "description": "虚构活动，可测试崩坏3活动的开始与截止提醒。"},
+    {"id": "demo-tot-banner-01", "game": "tot", "title": "示例 · 限定思绪", "type": "banner", "scope": "in_game", "start": "2026-11-26T11:00:00+08:00", "end": "2026-12-10T04:00:00+08:00", "description": "虚构思绪卡池，仅用于测试未定事件簿日历，不是官方排期。"},
+    {"id": "demo-tot-event-01", "game": "tot", "title": "示例 · 未名市线下调查", "type": "event", "scope": "offline", "start": "2026-11-27", "end": "2026-12-04", "allDay": true, "description": "虚构线下全天活动。end 是排他结束日期，最后一天为 12 月 3 日。"}
+  ]
+}

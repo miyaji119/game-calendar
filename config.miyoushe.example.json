@@ -1,0 +1,12 @@
+{
+  "calendar_name": "活动手账 · 米游社",
+  "cache_seconds": 3600,
+  "public_base_url": "",
+  "sources": [
+    {"id": "miyoushe-genshin", "name": "米游社 · 原神", "provider": "miyoushe", "game": "genshin", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-hsr", "name": "米游社 · 崩坏：星穹铁道", "provider": "miyoushe", "game": "hsr", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-zzz", "name": "米游社 · 绝区零", "provider": "miyoushe", "game": "zzz", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-hi3", "name": "米游社 · 崩坏3", "provider": "miyoushe", "game": "hi3", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 10, "max_pages": 3, "news_types": [3, 1], "detail_cache_seconds": 21600}
+  ]
+}
