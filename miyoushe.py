@@ -34,8 +34,8 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GameCalendar/1.0)", "Accept":
 
 def live_config() -> dict:
     official = [
-        {"id": f"miyoushe-{game}", "name": f"米游社 · {name}", "provider": "miyoushe", "game": game,
-          "page_size": 10, "max_pages": 3} for game, name in GAME_NAMES.items()
+        {"id": f"miyoushe-{game}", "name": f"米游社 · {GAME_NAMES[game]}", "provider": "miyoushe", "game": game,
+          "page_size": 10, "max_pages": 3} for game in GAMES
     ]
     # Akasha is a fast fallback for the three games it covers. Official
     # MiYouShe snapshots always win once they are ready.

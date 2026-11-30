@@ -15,7 +15,7 @@ UTC = timezone.utc
 CHINA = ZoneInfo("Asia/Shanghai")
 PROJECT_NAME = "活动手账"
 DEFAULT_CALENDAR_NAME = f"{PROJECT_NAME} · 游戏活动"
-GAME_NAMES = {"genshin": "原神", "hsr": "崩坏：星穹铁道", "zzz": "绝区零", "hi3": "崩坏3", "tot": "未定事件簿"}
+GAME_NAMES = {"genshin": "原神", "hsr": "崩坏：星穹铁道", "zzz": "绝区零", "hi3": "崩坏3", "tot": "未定事件簿", "xbyd": "星布谷地"}
 TYPE_NAMES = {"event": "限时活动", "banner": "卡池 / 祈愿", "login": "登录 / 签到",
               "challenge": "挑战 / 关卡", "livestream": "直播 / 前瞻", "giveaway": "抽奖 / 福利",
               "contest": "创作 / 征集 / 赛事", "version": "版本 / 维护"}
@@ -31,6 +31,7 @@ GAME_ALIASES = {
     "崩坏3": "hi3", "崩坏３": "hi3", "崩坏三": "hi3", "崩坏3rd": "hi3",
     "honkai impact 3rd": "hi3", "hi3": "hi3",
     "未定事件簿": "tot", "tears of themis": "tot", "tot": "tot",
+    "星布谷地": "xbyd", "xbyd": "xbyd", "starry meadow": "xbyd",
 }
 ALIASES = {
     "id": ("id", "eventId"), "game": ("game", "gameId", "gameName"),

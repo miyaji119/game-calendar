@@ -19,7 +19,7 @@
     <p id="lifecycle-note" class="small-note" role="status" hidden></p>
 
     <h2>01 / 先选真实日历，不只是填名字</h2>
-    <p>新建快捷指令，名称设为 <strong>活动手账写入已有日历</strong>。在后面的五个分支中，点击“添加新日程”操作的“日历”参数，<strong>从系统选择器选中已有日历</strong>，不要使用“每次询问”、默认日历或文本名称代替日历对象。</p>
+    <p>新建快捷指令，名称设为 <strong>活动手账写入已有日历</strong>。在后面的六个分支中，点击“添加新日程”操作的“日历”参数，<strong>从系统选择器选中已有日历</strong>，不要使用“每次询问”、默认日历或文本名称代替日历对象。</p>
     <p><strong>已配置旧版？直接将原快捷指令重命名为“活动手账写入已有日历”，不要另建一份。</strong>保留原操作、日历映射和备注里的去重标记；个人自动化中确认仍运行这同一个快捷指令。项目改名不会重置筛选、修改已有日历或产生新的活动标识，数据地址不变。</p>
     <ul class="mapping-list">
       <li class="genshin"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/genshin.jpg" alt="" width="24" height="24" loading="lazy"></span>原神 <code>genshin</code></span><span>→ 你已建的原神日历</span></li>
@@ -27,6 +27,7 @@
       <li class="zzz"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/zzz.jpg" alt="" width="24" height="24" loading="lazy"></span>绝区零 <code>zzz</code></span><span>→ 你已建的绝区零日历</span></li>
       <li class="hi3"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/hi3.jpg" alt="" width="24" height="24" loading="lazy"></span>崩坏3 <code>hi3</code></span><span>→ 你已建的崩坏3日历</span></li>
       <li class="tot"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/tot.jpg" alt="" width="24" height="24" loading="lazy"></span>未定事件簿 <code>tot</code></span><span>→ 你已建的未定事件簿日历</span></li>
+      <li class="xbyd"><span class="game-identity"><span class="game-logo" aria-hidden="true"><span class="game-logo-fallback">谷</span></span>星布谷地 <code>xbyd</code></span><span>→ 你已建的星布谷地日历</span></li>
     </ul>
     <p>日历名称可以不同；实际选中的日历对象才是目标。同名日历要核对所属账号；订阅日历只读，不能作为写入目标。首次运行需允许网络访问和日历<strong>完整访问</strong>，只允许添加无法读取旧日程去重。本工具不读取或上传你的手机日历。</p>
 
@@ -41,8 +42,8 @@
     </ol>
     <p>网页启动地址不包含关键词和日期范围，避免每日自动化只导入固定某一天。若自行添加 <code>from</code> / <code>to</code>，请留意这是固定日期。API 在数据源失败或使用失败后的缓存时返回 503，暂停写入。</p>
 
-    <h2>03 / 五个分支，自动分流</h2>
-    <p>在“重复每一项”里面读取 <code>活动.game</code>。添加五个独立“如果”：依次判断等于 <code>genshin</code>、<code>hsr</code>、<code>zzz</code>、<code>hi3</code>、<code>tot</code>。每个分支执行下一节的“去重并写入”，但固定选择该游戏对应的日历。</p>
+    <h2>03 / 六个分支，自动分流</h2>
+    <p>在“重复每一项”里面读取 <code>活动.game</code>。添加六个独立“如果”：依次判断等于 <code>genshin</code>、<code>hsr</code>、<code>zzz</code>、<code>hi3</code>、<code>tot</code>、<code>xbyd</code>。每个分支执行下一节的“去重并写入”，但固定选择该游戏对应的日历。</p>
     <p><strong>同一分支的“查找日历日程”和“添加新日程”必须选择同一个日历。</strong>未匹配的游戏跳过并提示，不得回退到默认日历。新增自定义游戏时需要增加分支。<code>calendar_name</code> 只是名称提示，不会自动选日历。</p>
 
     <h2>04 / 去重并写入（每个分支相同）</h2>
@@ -74,7 +75,7 @@
     </details>
 
     <h2>05 / 配一次，之后自动运行</h2>
-    <p>先运行两次同一条测试活动，确认第二次不新增；修改数据标题 / 时间并等缓存刷新，再确认原条目更新；测试五个游戏各落入正确日历，以及全天跨度。正式使用前将所有添加 / 查找操作从测试日历改到对应的正式日历。</p>
+      <p>先运行两次同一条测试活动，确认第二次不新增；修改数据标题 / 时间并等缓存刷新，再确认原条目更新；测试六个游戏各落入正确日历，以及全天跨度。正式使用前将所有添加 / 查找操作从测试日历改到对应的正式日历。</p>
     <p>完成后，iPhone Safari 在活动手账主页点“写入已有游戏日历”，会运行这个已配置的快捷指令。还可以在“快捷指令 → 自动化”创建“每天某个时间 → 运行快捷指令”，选择“立即运行”（若版本支持）。请先交互运行完成权限授权，定时运行用快捷指令保存的数据地址，网页改筛选不会自动更新已保存地址。</p>
     <p>自动化由 iPhone 执行，不是服务器定时任务。电脑停机、网络不可达、权限被撤销或 iOS 后台限制时可能失败。不要同时启动多次，查找与添加不是原子操作，并发可能产生重复。默认关闭最后一个网页会停服；定时自动化请在启动命令加 <code>--keep-running</code>。需要长期稳定更新，请使用可持续访问的 HTTPS 服务。</p>
     <a class="setup-link" href="/">← 返回活动手账，复制数据地址</a>

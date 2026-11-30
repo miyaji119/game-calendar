@@ -9,6 +9,7 @@
   --zzz: #b14915; --zzz-bg: #fceddf;
   --hi3: #246b9c; --hi3-bg: #e8f2fa;
   --tot: #a14566; --tot-bg: #f8eaf0;
+  --xbyd: #4b6f55; --xbyd-bg: #e9f1e5;
   --serif: "Iowan Old Style", "Baskerville", "Songti SC", "STSong", serif;
   --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -17,6 +18,7 @@
 .zzz { --game-color: var(--zzz); --game-tint: var(--zzz-bg); }
 .hi3 { --game-color: var(--hi3); --game-tint: var(--hi3-bg); }
 .tot { --game-color: var(--tot); --game-tint: var(--tot-bg); }
+.xbyd { --game-color: var(--xbyd); --game-tint: var(--xbyd-bg); }
 .other { --game-color: var(--muted); --game-tint: var(--forest-light); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6; }

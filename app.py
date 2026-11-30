@@ -23,7 +23,8 @@ from lifecycle import BrowserLifetime
 ROOT = Path(__file__).resolve().parent
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css"),
           "/shortcuts-guide": ("shortcuts.html", "text/html"), "/lifecycle.js": ("lifecycle.js", "text/javascript")}
-STATIC.update({f"/game-icons/{game}.jpg": (f"game-icons/{game}.jpg", "image/jpeg") for game in GAME_NAMES})
+STATIC.update({f"/game-icons/{game}.jpg": (f"game-icons/{game}.jpg", "image/jpeg")
+               for game in GAME_NAMES if (ROOT / "static" / "game-icons" / f"{game}.jpg").is_file()})
 
 
 def calendar_options(params: dict) -> tuple[str, int]:
