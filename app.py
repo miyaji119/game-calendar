@@ -118,7 +118,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                     return self.json(414, {"error": "筛选参数过长"})
                 mode, reminder = calendar_options(params)
                 all_events, statuses = store.snapshot()
-                required = required_statuses(statuses, params)
+                required = required_statuses(statuses, params, official_only=path == "/api/shortcuts")
                 selected = filter_events(all_events, params)
                 if path == "/api/shortcuts":
                     if reminder:
@@ -193,10 +193,12 @@ def main():
         else:
             config = load_config(args.config.resolve())
             directory = args.config.resolve().parent
-        store = SourceStore(config, directory, demo=args.demo)
+        # Return the cached view immediately; source refreshes continue in a
+        # daemon worker and the page follows the reported retry time.
+        store = SourceStore(config, directory, demo=args.demo, background_refresh=not args.export)
         if args.export:
             events, statuses = store.snapshot()
-            required = required_statuses(statuses, {"games": [args.games]})
+            required = required_statuses(statuses, {"games": [args.games]}, official_only=True)
             if any(s["error"] or not s["available"] for s in required):
                 raise DataError("所选数据源尚未完整，取消导出：" + "；".join(s["error"] or "无可用快照" for s in required if s["error"] or not s["available"]))
             events = filter_events(events, {"games": [args.games], "types": [args.types], "scopes": [args.scopes]})

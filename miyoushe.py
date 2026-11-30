@@ -18,6 +18,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from calendar_core import CHINA, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, parse_time
+from akasha import live_sources as akasha_sources
 
 GAMES = {"genshin": (2, "ys"), "hsr": (6, "sr"), "zzz": (8, "zzz"), "hi3": (1, "bh3"), "tot": (4, "wd")}
 NEWS_URL = "https://bbs-api-static.miyoushe.com/painter/wapi/getNewsList"
@@ -32,10 +33,14 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GameCalendar/1.0)", "Accept":
 
 
 def live_config() -> dict:
-    return {"calendar_name": f"{PROJECT_NAME} · 米游社", "cache_seconds": 3600, "public_base_url": "", "sources": [
+    official = [
         {"id": f"miyoushe-{game}", "name": f"米游社 · {name}", "provider": "miyoushe", "game": game,
           "page_size": 10, "max_pages": 3} for game, name in GAME_NAMES.items()
-    ]}
+    ]
+    # Akasha is a fast fallback for the three games it covers. Official
+    # MiYouShe snapshots always win once they are ready.
+    return {"calendar_name": f"{PROJECT_NAME} · 米游社", "cache_seconds": 3600, "public_base_url": "",
+            "sources": official + akasha_sources()}
 
 
 def validate_source(source: dict):

@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from calendar_core import DataError, Event, UTC, dotted, normalize_event, normalize_scope, reconcile
 from miyoushe import collect, validate_source
 from miyoushe_pipeline import CollectionPending, IncrementalCollector
+from akasha import collect as collect_akasha, validate_source as validate_akasha
 from time import time
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -43,8 +44,10 @@ def load_config(path: Path) -> dict:
         seen.add(source["id"])
         if source.get("provider") == "miyoushe":
             validate_source(source)
+        elif source.get("provider") == "akasha":
+            validate_akasha(source)
         elif source.get("provider") not in (None, "json"):
-            raise DataError("provider 仅支持 json 或 miyoushe")
+            raise DataError("provider 仅支持 json、miyoushe 或 akasha")
         elif bool(source.get("url")) == bool(source.get("file")):
             raise DataError(f"{source['id']} 必须且只能配置 url 或 file")
         for key in ("name", "url", "file", "events_path", "game", "scope"):
@@ -85,8 +88,11 @@ def load_config(path: Path) -> dict:
 
 
 class SourceStore:
-    def __init__(self, config: dict, directory: Path, demo: bool = False):
+    def __init__(self, config: dict, directory: Path, demo: bool = False, background_refresh: bool = False):
         self.config, self.directory, self.demo = config, directory, demo
+        self.background_refresh = background_refresh and not demo
+        self.refreshing = False
+        self.refresh_start_lock = threading.Lock()
         self.ttl = config.get("cache_seconds", 900)
         self.lock = threading.Lock()
         self.next_refresh = 0.0
@@ -176,6 +182,12 @@ class SourceStore:
             if report["limited"]:
                 warnings.append("仅扫描配置范围内的近期公告，不保证完整覆盖；保留之前已采集的活动")
             return events, warnings, now.isoformat()
+        if source.get("provider") == "akasha":
+            records, report = collect_akasha(source)
+            self.reports[source["id"]] = report
+            now = datetime.now(UTC)
+            events = [normalize_event(record, source, now) for record in records]
+            return events, ["第三方聚合备用源；官方米游社源就绪后将优先使用官方活动"], now.isoformat()
         if source.get("file"):
             with (self.directory / source["file"]).open("rb") as handle:
                 raw = handle.read(MAX_BYTES + 1)
@@ -215,7 +227,74 @@ class SourceStore:
             raise DataError(f"活动校验失败（{len(warnings)} 条），保留上次数据。{preview}")
         return events, warnings, now.isoformat()
 
+    def _view(self) -> tuple[list[Event], list[dict]]:
+        statuses = []
+        for source in self.config["sources"]:
+            entry = self.entries[source["id"]]
+            statuses.append({
+                "id": source["id"], "name": source.get("name", source["id"]),
+                "fetched_at": entry["fetched_at"], "count": len(entry["events"]),
+                "available": entry["available"], "stale": bool(entry["error"] and entry["available"]),
+                "error": entry["error"], "warnings": entry["warnings"],
+                "kind": source.get("provider", "json"), "game": source.get("game") if source.get("provider") in ("miyoushe", "akasha") else None,
+                "fallback_for": source.get("fallback_for"), "report": entry.get("report", {}),
+                "retry_at": datetime.fromtimestamp(entry["next_due"], UTC).isoformat() if entry["error"] and entry["next_due"] else None,
+            })
+        status_by_id = {status["id"]: status for status in statuses}
+        official_ready = {
+            status["game"] for status in statuses
+            if status["kind"] == "miyoushe" and status.get("game")
+            and status["available"] and not status["stale"] and not status["error"]
+        }
+        fallback_games = {
+            status.get("game") for status in statuses
+            if status.get("kind") == "akasha" and status.get("game")
+            and status.get("available") and not status.get("stale") and not status.get("error")
+        }
+        events = []
+        for source in self.config["sources"]:
+            if source.get("fallback_for"):
+                primary = status_by_id.get(source["fallback_for"], {})
+                if primary.get("game") in official_ready:
+                    continue
+            elif source.get("provider") == "miyoushe" and source.get("game") in fallback_games:
+                # A healthy fallback is the read-only view for this game while
+                # the official source is unavailable. Avoid duplicate schedules
+                # with different source-derived UIDs.
+                continue
+            events.extend(self.entries[source["id"]]["events"])
+        return events, statuses
+
+    def _start_background_refresh(self):
+        if self.refreshing or monotonic() < self.next_refresh:
+            return
+        with self.refresh_start_lock:
+            if self.refreshing or monotonic() < self.next_refresh:
+                return
+            self.refreshing = True
+            retry_at = time() + 5
+            for source in self.config["sources"]:
+                entry = self.entries[source["id"]]
+                if entry["next_due"] <= time():
+                    entry["report"] = {"kind": source.get("provider", "json"), "state": "collecting",
+                                       "complete": False, "retry_at": datetime.fromtimestamp(retry_at, UTC).isoformat()}
+                    if not entry["available"]:
+                        entry["error"] = "正在读取数据源…"
+            threading.Thread(target=self._background_worker, name="activity-source-refresh", daemon=True).start()
+
+    def _background_worker(self):
+        try:
+            self._refresh_snapshot()
+        finally:
+            self.refreshing = False
+
     def snapshot(self) -> tuple[list[Event], list[dict]]:
+        if self.background_refresh:
+            self._start_background_refresh()
+            return self._view()
+        return self._refresh_snapshot()
+
+    def _refresh_snapshot(self) -> tuple[list[Event], list[dict]]:
         with self.lock:
             if monotonic() >= self.next_refresh:
                 force = self.next_refresh == 0
@@ -250,24 +329,31 @@ class SourceStore:
                         if source.get("provider") == "miyoushe":
                             self.persist(source)
                 self.next_refresh = monotonic() + max(1, min(e["next_due"] for e in self.entries.values()) - time())
-            events, statuses = [], []
-            for source in self.config["sources"]:
-                entry = self.entries[source["id"]]
-                events.extend(entry["events"])
-                statuses.append({
-                    "id": source["id"], "name": source.get("name", source["id"]),
-                    "fetched_at": entry["fetched_at"], "count": len(entry["events"]),
-                    "available": entry["available"], "stale": bool(entry["error"] and entry["available"]),
-                    "error": entry["error"], "warnings": entry["warnings"],
-                    "kind": source.get("provider", "json"), "report": entry.get("report", {}),
-                    "game": source.get("game") if source.get("provider") == "miyoushe" else None,
-                    "retry_at": datetime.fromtimestamp(entry["next_due"], UTC).isoformat() if entry["error"] and entry["next_due"] else None,
-                })
-            return events, statuses
+            return self._view()
 
 
-def required_statuses(statuses: list[dict], params: dict) -> list[dict]:
+def required_statuses(statuses: list[dict], params: dict, official_only: bool = False) -> list[dict]:
     games = {game for game in params.get("games", [""])[0].split(",") if game}
-    # Only the fixed-game official provider has a provably restricted scope.
-    # Generic/multi-game sources remain required, including when unavailable.
-    return [s for s in statuses if not games or not s.get("game") or s["game"] in games]
+    selected = [s for s in statuses if not games or not s.get("game") or s["game"] in games]
+    if official_only:
+        return [s for s in selected if s.get("kind") != "akasha"]
+    result = []
+    by_game = {}
+    for status in selected:
+        if status.get("game"):
+            by_game.setdefault(status["game"], []).append(status)
+        else:
+            result.append(status)
+    for game, group in by_game.items():
+        official = [s for s in group if s.get("kind") == "miyoushe"]
+        fallback = [s for s in group if s.get("kind") == "akasha"]
+        healthy_official = [s for s in official if s["available"] and not s["stale"] and not s["error"]]
+        healthy_fallback = [s for s in fallback if s["available"] and not s["stale"] and not s["error"]]
+        if healthy_official:
+            result.extend(healthy_official)
+        elif healthy_fallback:
+            result.extend(healthy_fallback)
+        else:
+            result.extend(official or group)
+    chosen = {id(status) for status in result}
+    return [status for status in selected if id(status) in chosen]

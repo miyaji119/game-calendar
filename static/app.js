@@ -83,6 +83,24 @@ function visibleEvents() {
 function eventStatus(event, now = Date.now()) {
   return endAt(event) <= now ? "ended" : startAt(event) > now ? "upcoming" : "ongoing";
 }
+function requiredSources(sources, officialOnly = false) {
+  const selected = sources.filter((source) => !source.game || state.games.has(source.game));
+  if (officialOnly) return selected.filter((source) => source.kind !== "akasha");
+  const result = selected.filter((source) => !source.game);
+  const groups = new Map();
+  for (const source of selected.filter((item) => item.game)) {
+    if (!groups.has(source.game)) groups.set(source.game, []);
+    groups.get(source.game).push(source);
+  }
+  for (const group of groups.values()) {
+    const official = group.filter((source) => source.kind === "miyoushe");
+    const fallback = group.filter((source) => source.kind === "akasha");
+    if (official.some((source) => source.available && !source.stale && !source.error)) result.push(...official);
+    else if (fallback.length) result.push(...fallback);
+    else result.push(...(official.length ? official : group));
+  }
+  return result;
+}
 function paramsFor(subscribe = false) {
   const params = new URLSearchParams({ games: [...state.games].sort().join(","), types: [...state.types].sort().join(","),
     scopes: [...state.scopes].sort().join(","),
@@ -331,9 +349,10 @@ function renderEvents() {
 }
 function render() {
   if (state.sources.length && !state.readFailed) {
-    const required = state.sources.filter((source) => !source.game || state.games.has(source.game));
+    const required = requiredSources(state.sources);
+    const official = requiredSources(state.sources, true);
     state.available = required.every((source) => source.available);
-    state.fresh = state.available && required.every((source) => !source.stale && !source.error);
+    state.fresh = official.length > 0 && official.every((source) => source.available && !source.stale && !source.error);
   }
   state.limit = 50; renderCalendar(); renderEvents(); renderFilterSummary(); updateActions();
 }
@@ -386,11 +405,14 @@ function resetFilters() {
 
 function renderSources(sources) {
   const official = sources.filter((s) => s.kind === "miyoushe");
-  $("source-details").hidden = !official.length;
+  const fallback = sources.filter((s) => s.kind === "akasha");
+  $("source-details").hidden = !official.length && !fallback.length;
   $("source-reports").replaceChildren();
   const reviewCount = official.reduce((n, s) => n + (s.report?.review?.length || 0), 0);
   const pendingCount = official.reduce((n, s) => n + (s.report?.pending_count || 0), 0);
-  $("source-summary").textContent = `米游社公告来源 · ${pendingCount} 篇待续采 · ${reviewCount} 篇待核对 · 查看进度`;
+  const fallbackReady = fallback.filter((s) => s.available && !s.stale && !s.error).length;
+  $("source-summary").textContent = `官方公告 · ${pendingCount} 篇待续采 · ${reviewCount} 篇待核对` +
+    (fallback.length ? ` · 聚合备用源 ${fallbackReady}/${fallback.length} 可用` : "") + " · 查看进度";
   for (const source of official) {
     const report = source.report || {};
     const section = node("section", "source-report");
@@ -430,6 +452,16 @@ function renderSources(sources) {
       details.append(pending);
       section.append(details);
     }
+    $("source-reports").append(section);
+  }
+  for (const source of fallback) {
+    const report = source.report || {};
+    const section = node("section", "source-report");
+    section.append(node("h2", "", source.name));
+    section.append(node("p", "small-note", source.error
+      ? `备用源当前不可用：${source.error}。它只用于网页预览和只读 ICS，不会写入已有 iOS 日历。`
+      : `已读取 ${report.parsed || source.count || 0} 项第三方聚合活动；它只用于网页预览和只读 ICS，官方米游社源就绪后会自动隐藏重复活动。`));
+    if (report.provider_note) section.append(node("p", "small-note", report.provider_note));
     $("source-reports").append(section);
   }
 }
@@ -473,8 +505,10 @@ async function load() {
     state.publicBase = data.public_base_url;
     state.sources = data.sources;
     state.readFailed = false;
-    state.available = data.sources.every((source) => source.available);
-    state.fresh = state.available && data.sources.every((source) => !source.stale && !source.error);
+    const required = requiredSources(data.sources);
+    const official = requiredSources(data.sources, true);
+    state.available = required.every((source) => source.available);
+    state.fresh = official.length > 0 && official.every((source) => source.available && !source.stale && !source.error);
     state.loaded = true;
     renderSources(data.sources);
     renderGames(data.games);

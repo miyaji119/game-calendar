@@ -7,6 +7,9 @@
     {"id": "miyoushe-hsr", "name": "米游社 · 崩坏：星穹铁道", "provider": "miyoushe", "game": "hsr", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
     {"id": "miyoushe-zzz", "name": "米游社 · 绝区零", "provider": "miyoushe", "game": "zzz", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
     {"id": "miyoushe-hi3", "name": "米游社 · 崩坏3", "provider": "miyoushe", "game": "hi3", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
-    {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 10, "max_pages": 3, "news_types": [3, 1], "detail_cache_seconds": 21600}
+    {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 10, "max_pages": 3, "news_types": [3, 1], "detail_cache_seconds": 21600},
+    {"id": "akasha-genshin", "name": "Akasha 聚合 · 原神（备用）", "provider": "akasha", "game": "genshin", "fallback_for": "miyoushe-genshin"},
+    {"id": "akasha-hsr", "name": "Akasha 聚合 · 崩坏：星穹铁道（备用）", "provider": "akasha", "game": "hsr", "fallback_for": "miyoushe-hsr"},
+    {"id": "akasha-zzz", "name": "Akasha 聚合 · 绝区零（备用）", "provider": "akasha", "game": "zzz", "fallback_for": "miyoushe-zzz"}
   ]
 }
