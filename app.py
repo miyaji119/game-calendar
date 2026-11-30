@@ -172,8 +172,8 @@ def main():
     parser = argparse.ArgumentParser(description=f"{PROJECT_NAME}：游戏活动 → iOS 日历（米游社公告 / JSON / ICS / 快捷指令）")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--demo", action="store_true", help="使用明确标注的虚构示例活动")
-    source.add_argument("--miyoushe", action="store_true", help="采集五款游戏的米游社真实公告，无需配置文件")
-    source.add_argument("--config", type=Path, default=ROOT / "config.json", help="数据源配置 JSON 路径")
+    source.add_argument("--miyoushe", action="store_true", help="兼容旧命令：使用官方源与备用源")
+    source.add_argument("--config", type=Path, help="使用自定义数据源配置 JSON 路径")
     parser.add_argument("--host", default="127.0.0.1", help="默认仅本机；局域网用 0.0.0.0")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--keep-running", action="store_true", help="关闭网页后仍保持服务，用于持续订阅 / iOS 自动化")
@@ -189,7 +189,7 @@ def main():
         if args.demo:
             config = {"sources": [{"id": "demo", "name": "虚构示例 · 非官方活动", "file": "data/events.example.json"}]}
             directory = ROOT
-        elif args.miyoushe:
+        elif args.miyoushe or args.config is None:
             config, directory = live_config(), ROOT
         else:
             config = load_config(args.config.resolve())
@@ -227,7 +227,7 @@ def main():
             if lifetime:
                 lifetime.finish()
     except (DataError, OSError, ValueError) as exc:
-        parser.exit(1, f"错误：{exc}\n米游社真实公告请运行 python3 app.py --miyoushe；虚构体验使用 --demo。\n")
+        parser.exit(1, f"错误：{exc}\n官方源可直接运行 python3 app.py；自定义源使用 --config；虚构体验使用 --demo。\n")
 
 
 if __name__ == "__main__":

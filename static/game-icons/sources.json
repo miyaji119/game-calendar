@@ -27,6 +27,11 @@
       "game": "tot", "name": "未定事件簿", "app_id": 1507310279,
       "file": "tot.jpg", "source": "https://apps.apple.com/cn/app/id1507310279",
       "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/bd/c8/ad/bdc8ad3c-1bd5-debe-90b9-e67ea22578de/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/100x100bb.jpg"
+    },
+    {
+      "game": "xbyd", "name": "星布谷地", "app_id": 6776623426,
+      "file": "xbyd.jpg", "source": "https://apps.apple.com/cn/app/id6776623426",
+      "image": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a8/a5/fa/a8a5fa94-0782-1255-6e6a-22f58ce3712a/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220-0.png/100x100bb.jpg"
     }
   ]
 }

@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const GAME_NAMES = { genshin: "原神", hsr: "崩坏：星穹铁道", zzz: "绝区零", hi3: "崩坏3", tot: "未定事件簿", xbyd: "星布谷地" };
 const GAME_MARKS = { genshin: "原", hsr: "星", zzz: "绝", hi3: "崩", tot: "未", xbyd: "谷" };
-const GAME_ICON_IDS = new Set(["genshin", "hsr", "zzz", "hi3", "tot"]);
+const GAME_ICON_IDS = new Set(["genshin", "hsr", "zzz", "hi3", "tot", "xbyd"]);
 const TYPE_NAMES = { event: "限时活动", banner: "卡池 / 祈愿", login: "登录 / 签到", challenge: "挑战 / 关卡",
   livestream: "直播 / 前瞻", giveaway: "抽奖 / 福利", contest: "创作 / 征集 / 赛事", version: "版本 / 维护" };
 const SCOPE_NAMES = { in_game: "游戏内", social: "社媒 / 社区", web: "网页活动", offline: "线下活动", unknown: "未分类" };

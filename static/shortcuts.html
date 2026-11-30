@@ -18,6 +18,22 @@
     <div class="notice warning">请先用一条真实活动和测试日历验证，再绑定正式游戏日历。虚构示例会返回 <code>demo: true</code>，必须先确认。当前未经过实机 iPhone 验证，动作名称、全天结束日和权限提示可能随 iOS 版本不同。</div>
     <p id="lifecycle-note" class="small-note" role="status" hidden></p>
 
+    <section class="shortcut-quickstart" aria-labelledby="quickstart-title">
+      <p class="eyebrow">先跑通一条，再做去重</p>
+      <h2 id="quickstart-title">最小可操作版本</h2>
+      <p>如果你第一次配置快捷指令，不要一开始就做六个分支。先只选原神和一个测试日历，用下面 7 个动作确认网络、日期和写入权限都正常；这条测试流程每运行一次都会新增一条，验证完请删除测试日程，再继续完整版。</p>
+      <ol class="action-list">
+        <li><strong>URL</strong>：粘贴主页复制的“快捷指令数据地址”。</li>
+        <li><strong>获取 URL 内容</strong>：URL 选择上一步的蓝色“URL”魔法变量，方法保持 GET。</li>
+        <li><strong>从输入中获取词典</strong>：输入选择上一步结果，保存为 <code>响应</code>。</li>
+        <li><strong>获取词典值</strong>：词典选择 <code>响应</code>，键填 <code>events</code>。</li>
+        <li><strong>重复每一项</strong>：重复对象选择上一步的 <code>events</code> 数组。</li>
+        <li>重复体内添加 <strong>添加新日程</strong>：标题从“重复项目”获取 <code>title</code>，开始 / 结束分别获取 <code>start</code> / <code>end</code>，日历手动选择测试日历，关闭“显示编写表单”。</li>
+        <li>点运行并允许网络、日历权限。成功后在日历中检查标题、时间和所属日历；失败时先看快捷指令显示的错误，不要把活动数组改成空数组。</li>
+      </ol>
+      <p class="small-note">动作名称可能因 iOS 版本显示为“从 URL 获取内容”“添加新事件”。搜索关键词分别是：<strong>URL、获取、词典、重复、日历</strong>。蓝色变量要从动作上方点选，不要手打变量名。</p>
+    </section>
+
     <h2>01 / 先选真实日历，不只是填名字</h2>
     <p>新建快捷指令，名称设为 <strong>活动手账写入已有日历</strong>。在后面的六个分支中，点击“添加新日程”操作的“日历”参数，<strong>从系统选择器选中已有日历</strong>，不要使用“每次询问”、默认日历或文本名称代替日历对象。</p>
     <p><strong>已配置旧版？直接将原快捷指令重命名为“活动手账写入已有日历”，不要另建一份。</strong>保留原操作、日历映射和备注里的去重标记；个人自动化中确认仍运行这同一个快捷指令。项目改名不会重置筛选、修改已有日历或产生新的活动标识，数据地址不变。</p>
@@ -27,23 +43,28 @@
       <li class="zzz"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/zzz.jpg" alt="" width="24" height="24" loading="lazy"></span>绝区零 <code>zzz</code></span><span>→ 你已建的绝区零日历</span></li>
       <li class="hi3"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/hi3.jpg" alt="" width="24" height="24" loading="lazy"></span>崩坏3 <code>hi3</code></span><span>→ 你已建的崩坏3日历</span></li>
       <li class="tot"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/tot.jpg" alt="" width="24" height="24" loading="lazy"></span>未定事件簿 <code>tot</code></span><span>→ 你已建的未定事件簿日历</span></li>
-      <li class="xbyd"><span class="game-identity"><span class="game-logo" aria-hidden="true"><span class="game-logo-fallback">谷</span></span>星布谷地 <code>xbyd</code></span><span>→ 你已建的星布谷地日历</span></li>
+      <li class="xbyd"><span class="game-identity"><span class="game-logo" aria-hidden="true"><img src="/game-icons/xbyd.jpg" alt="" width="24" height="24" loading="lazy"><span class="game-logo-fallback">谷</span></span>星布谷地 <code>xbyd</code></span><span>→ 你已建的星布谷地日历</span></li>
     </ul>
     <p>日历名称可以不同；实际选中的日历对象才是目标。同名日历要核对所属账号；订阅日历只读，不能作为写入目标。首次运行需允许网络访问和日历<strong>完整访问</strong>，只允许添加无法读取旧日程去重。本工具不读取或上传你的手机日历。</p>
 
     <h2>02 / 读取并校验数据</h2>
     <ol>
       <li>在活动手账主页选好游戏、参与场景、类型和呈现方式，复制“快捷指令数据地址”。场景按实际参与方式分类，不按公告发布平台；筛选游戏内会排除社媒 / 网页 / 线下及未分类活动。手机须能访问电脑局域网 IP 或公网 HTTPS；<code>127.0.0.1</code> 不能用于连接电脑。</li>
-      <li>添加“如果”：<strong>快捷指令输入有任何值</strong>时，用输入作为地址；否则用一个“URL”操作保存上一步复制的地址。两种结果都赋给变量 <code>数据地址</code>。这样既能从网页启动，也能独立运行。</li>
-      <li>添加“获取 URL 内容”，URL 为 <code>数据地址</code>，方法 GET；再“从输入中获取词典”。保存结果为 <code>响应</code>。网络失败应停止，不能回退到旧数据。</li>
-      <li>用“获取词典值”读取 <code>ok</code> 和 <code>schema_version</code>。如果 <code>ok</code> 不为真或版本不为 <code>1</code>，“显示提醒”后“停止此快捷指令”。不要把错误响应当空数组。</li>
-      <li>读取 <code>demo</code>；为真时先“显示提醒”提示“虚构示例，只允许写入测试日历”，显示取消按钮，取消即停止。</li>
-      <li>读取 <code>events</code>，添加“重复每一项”。把当前重复项保存为 <code>活动</code>。没有活动时直接结束，<strong>不清空任何日历</strong>。</li>
+      <li>在快捷指令顶部添加“如果”：条件选择<strong>快捷指令输入有任何值</strong>；是时使用“快捷指令输入”，否则放一个“URL”动作粘贴地址。两个分支末尾都添加“设置变量”，变量名统一为 <code>数据地址</code>。这样网页按钮和手动运行使用同一条流程。</li>
+      <li>依次添加：<strong>获取 URL 内容</strong>（URL = <code>数据地址</code>，方法 GET）→ <strong>从输入中获取词典</strong>（变量名 <code>响应</code>）。网络失败必须让快捷指令报错停止，不能用旧响应代替。</li>
+      <li>添加“获取词典值”：词典 = <code>响应</code>，键 = <code>ok</code>；再对 <code>schema_version</code> 做同样操作。用“如果”判断 <code>ok</code> 不为真或版本不等于 <code>1</code>，在里面放“显示提醒”→“停止此快捷指令”。不要把错误响应当空数组。</li>
+      <li>获取 <code>demo</code>；如果为真，先“显示提醒”写明“这是虚构示例，只能写入测试日历”，再用“选择菜单”提供“继续 / 取消”；取消分支放“停止此快捷指令”。</li>
+      <li>获取 <code>events</code>，把结果接到“重复每一项”。重复项保存为魔法变量 <code>活动</code>。在重复前可用“获取项目数量”判断为 0，显示“本次没有活动，不修改任何日历”后停止；<strong>绝不添加删除日历日程的动作</strong>。</li>
     </ol>
     <p>网页启动地址不包含关键词和日期范围，避免每日自动化只导入固定某一天。若自行添加 <code>from</code> / <code>to</code>，请留意这是固定日期。API 在数据源失败或使用失败后的缓存时返回 503，暂停写入。</p>
 
     <h2>03 / 六个分支，自动分流</h2>
-    <p>在“重复每一项”里面读取 <code>活动.game</code>。添加六个独立“如果”：依次判断等于 <code>genshin</code>、<code>hsr</code>、<code>zzz</code>、<code>hi3</code>、<code>tot</code>、<code>xbyd</code>。每个分支执行下一节的“去重并写入”，但固定选择该游戏对应的日历。</p>
+    <ol class="action-list">
+      <li>在“重复每一项”内添加“获取词典值”：词典 = <code>活动</code>，键 = <code>game</code>。</li>
+      <li>添加“如果”并判断该值等于 <code>genshin</code>；在“否则”里继续嵌套下一个“如果”，依次使用 <code>hsr</code>、<code>zzz</code>、<code>hi3</code>、<code>tot</code>、<code>xbyd</code>。</li>
+      <li>把第一个分支完整配置好后，用“复制动作”复制到其他分支，再分别替换“查找日历日程”和“添加新日程”里的日历选择器。不要只改日历名称文本。</li>
+      <li>每个分支都执行下一节的“去重并写入”。六个分支都结束后，最外层重复继续处理下一项；未匹配的游戏放“显示提醒：未配置该游戏，已跳过”，不要回退到默认日历。</li>
+    </ol>
     <p><strong>同一分支的“查找日历日程”和“添加新日程”必须选择同一个日历。</strong>未匹配的游戏跳过并提示，不得回退到默认日历。新增自定义游戏时需要增加分支。<code>calendar_name</code> 只是名称提示，不会自动选日历。</p>
 
     <h2>04 / 去重并写入（每个分支相同）</h2>
