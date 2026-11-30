@@ -86,7 +86,7 @@ function eventStatus(event, now = Date.now()) {
 }
 function requiredSources(sources, officialOnly = false) {
   const selected = sources.filter((source) => !source.game || state.games.has(source.game));
-  if (officialOnly) return selected.filter((source) => source.kind !== "akasha");
+  if (officialOnly) return selected.filter((source) => !["akasha", "social"].includes(source.kind));
   const result = selected.filter((source) => !source.game);
   const groups = new Map();
   for (const source of selected.filter((item) => item.game)) {
@@ -96,8 +96,10 @@ function requiredSources(sources, officialOnly = false) {
   for (const group of groups.values()) {
     const official = group.filter((source) => source.kind === "miyoushe");
     const fallback = group.filter((source) => source.kind === "akasha");
+    const social = group.filter((source) => source.kind === "social");
     if (official.some((source) => source.available && !source.stale && !source.error)) result.push(...official);
     else if (fallback.length) result.push(...fallback);
+    else if (social.length) result.push(...social);
     else result.push(...(official.length ? official : group));
   }
   return result;
@@ -407,13 +409,15 @@ function resetFilters() {
 function renderSources(sources) {
   const official = sources.filter((s) => s.kind === "miyoushe");
   const fallback = sources.filter((s) => s.kind === "akasha");
-  $("source-details").hidden = !official.length && !fallback.length;
+  const social = sources.filter((s) => s.kind === "social");
+  $("source-details").hidden = !official.length && !fallback.length && !social.length;
   $("source-reports").replaceChildren();
   const reviewCount = official.reduce((n, s) => n + (s.report?.review?.length || 0), 0);
   const pendingCount = official.reduce((n, s) => n + (s.report?.pending_count || 0), 0);
   const fallbackReady = fallback.filter((s) => s.available && !s.stale && !s.error).length;
   $("source-summary").textContent = `官方公告 · ${pendingCount} 篇待续采 · ${reviewCount} 篇待核对` +
-    (fallback.length ? ` · 聚合备用源 ${fallbackReady}/${fallback.length} 可用` : "") + " · 查看进度";
+    (fallback.length ? ` · 聚合备用源 ${fallbackReady}/${fallback.length} 可用` : "") +
+    (social.length ? ` · 官方社媒占位 ${social.length} 个` : "") + " · 查看进度";
   for (const source of official) {
     const report = source.report || {};
     const section = node("section", "source-report");
@@ -463,6 +467,20 @@ function renderSources(sources) {
       ? `备用源当前不可用：${source.error}。它只用于网页预览和只读 ICS，不会写入已有 iOS 日历。`
       : `已读取 ${report.parsed || source.count || 0} 项第三方聚合活动；它只用于网页预览和只读 ICS，官方米游社源就绪后会自动隐藏重复活动。`));
     if (report.provider_note) section.append(node("p", "small-note", report.provider_note));
+    $("source-reports").append(section);
+  }
+  for (const source of social) {
+    const section = node("section", "source-report social-source");
+    section.append(node("h2", "", source.name));
+    section.append(node("p", "small-note", source.report?.provider_note || "官方社媒账号已确认，自动解析尚未启用；当前为空占位。"));
+    try {
+      const url = new URL(source.url);
+      if (url.protocol === "https:" && ["xhslink.cn", "weibo.com"].includes(url.hostname)) {
+        const link = node("a", "source-link", "打开官方账号");
+        link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer";
+        section.append(link);
+      }
+    } catch { /* Invalid source URL remains a text-only status. */ }
     $("source-reports").append(section);
   }
 }

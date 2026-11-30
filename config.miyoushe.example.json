@@ -10,6 +10,8 @@
     {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 10, "max_pages": 3, "news_types": [3, 1], "detail_cache_seconds": 21600},
     {"id": "akasha-genshin", "name": "Akasha 聚合 · 原神（备用）", "provider": "akasha", "game": "genshin", "fallback_for": "miyoushe-genshin"},
     {"id": "akasha-hsr", "name": "Akasha 聚合 · 崩坏：星穹铁道（备用）", "provider": "akasha", "game": "hsr", "fallback_for": "miyoushe-hsr"},
-    {"id": "akasha-zzz", "name": "Akasha 聚合 · 绝区零（备用）", "provider": "akasha", "game": "zzz", "fallback_for": "miyoushe-zzz"}
+    {"id": "akasha-zzz", "name": "Akasha 聚合 · 绝区零（备用）", "provider": "akasha", "game": "zzz", "fallback_for": "miyoushe-zzz"},
+    {"id": "social-xbyd-xiaohongshu", "name": "小红书 · 星布谷地（企业认证）", "provider": "social", "platform": "小红书", "game": "xbyd", "url": "https://xhslink.cn/o/30l6ANyp4I5", "official_verified": true, "read_only": true},
+    {"id": "social-xbyd-weibo", "name": "微博 · 星布谷地（企业认证）", "provider": "social", "platform": "微博", "game": "xbyd", "url": "https://weibo.com/u/7905092110", "official_verified": true, "read_only": true}
   ]
 }

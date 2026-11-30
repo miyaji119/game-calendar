@@ -22,6 +22,7 @@ from calendar_core import DataError, Event, UTC, dotted, normalize_event, normal
 from miyoushe import collect, validate_source
 from miyoushe_pipeline import CollectionPending, IncrementalCollector
 from akasha import collect as collect_akasha, validate_source as validate_akasha
+from social import collect as collect_social, validate_source as validate_social
 from time import time
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -46,8 +47,10 @@ def load_config(path: Path) -> dict:
             validate_source(source)
         elif source.get("provider") == "akasha":
             validate_akasha(source)
+        elif source.get("provider") == "social":
+            validate_social(source)
         elif source.get("provider") not in (None, "json"):
-            raise DataError("provider 仅支持 json、miyoushe 或 akasha")
+            raise DataError("provider 仅支持 json、miyoushe、akasha 或 social")
         elif bool(source.get("url")) == bool(source.get("file")):
             raise DataError(f"{source['id']} 必须且只能配置 url 或 file")
         for key in ("name", "url", "file", "events_path", "game", "scope"):
@@ -188,6 +191,10 @@ class SourceStore:
             now = datetime.now(UTC)
             events = [normalize_event(record, source, now) for record in records]
             return events, ["第三方聚合备用源；官方米游社源就绪后将优先使用官方活动"], now.isoformat()
+        if source.get("provider") == "social":
+            records, report = collect_social(source)
+            self.reports[source["id"]] = report
+            return [], [report["provider_note"]], datetime.now(UTC).isoformat()
         if source.get("file"):
             with (self.directory / source["file"]).open("rb") as handle:
                 raw = handle.read(MAX_BYTES + 1)
@@ -236,7 +243,7 @@ class SourceStore:
                 "fetched_at": entry["fetched_at"], "count": len(entry["events"]),
                 "available": entry["available"], "stale": bool(entry["error"] and entry["available"]),
                 "error": entry["error"], "warnings": entry["warnings"],
-                "kind": source.get("provider", "json"), "game": source.get("game") if source.get("provider") in ("miyoushe", "akasha") else None,
+                "kind": source.get("provider", "json"), "game": source.get("game") if source.get("provider") in ("miyoushe", "akasha", "social") else None,
                 "fallback_for": source.get("fallback_for"), "report": entry.get("report", {}),
                 "retry_at": datetime.fromtimestamp(entry["next_due"], UTC).isoformat() if entry["error"] and entry["next_due"] else None,
             })
@@ -336,7 +343,7 @@ def required_statuses(statuses: list[dict], params: dict, official_only: bool = 
     games = {game for game in params.get("games", [""])[0].split(",") if game}
     selected = [s for s in statuses if not games or not s.get("game") or s["game"] in games]
     if official_only:
-        return [s for s in selected if s.get("kind") != "akasha"]
+        return [s for s in selected if s.get("kind") not in ("akasha", "social")]
     result = []
     by_game = {}
     for status in selected:
@@ -347,12 +354,15 @@ def required_statuses(statuses: list[dict], params: dict, official_only: bool = 
     for game, group in by_game.items():
         official = [s for s in group if s.get("kind") == "miyoushe"]
         fallback = [s for s in group if s.get("kind") == "akasha"]
+        social = [s for s in group if s.get("kind") == "social"]
         healthy_official = [s for s in official if s["available"] and not s["stale"] and not s["error"]]
         healthy_fallback = [s for s in fallback if s["available"] and not s["stale"] and not s["error"]]
         if healthy_official:
             result.extend(healthy_official)
         elif healthy_fallback:
             result.extend(healthy_fallback)
+        elif social:
+            result.extend(social)
         else:
             result.extend(official or group)
     chosen = {id(status) for status in result}
