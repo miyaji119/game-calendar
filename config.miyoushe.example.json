@@ -3,15 +3,24 @@
   "cache_seconds": 3600,
   "public_base_url": "",
   "sources": [
-    {"id": "miyoushe-genshin", "name": "米游社 · 原神", "provider": "miyoushe", "game": "genshin", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
-    {"id": "miyoushe-hsr", "name": "米游社 · 崩坏：星穹铁道", "provider": "miyoushe", "game": "hsr", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
-    {"id": "miyoushe-zzz", "name": "米游社 · 绝区零", "provider": "miyoushe", "game": "zzz", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
-    {"id": "miyoushe-hi3", "name": "米游社 · 崩坏3", "provider": "miyoushe", "game": "hi3", "page_size": 10, "max_pages": 3, "detail_cache_seconds": 21600},
-    {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 10, "max_pages": 3, "news_types": [3, 1], "detail_cache_seconds": 21600},
+    {"id": "miyoushe-genshin", "name": "米游社 · 原神", "provider": "miyoushe", "game": "genshin", "page_size": 15, "max_pages": 2, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-hsr", "name": "米游社 · 崩坏：星穹铁道", "provider": "miyoushe", "game": "hsr", "page_size": 15, "max_pages": 2, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-zzz", "name": "米游社 · 绝区零", "provider": "miyoushe", "game": "zzz", "page_size": 15, "max_pages": 2, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-hi3", "name": "米游社 · 崩坏3", "provider": "miyoushe", "game": "hi3", "page_size": 15, "max_pages": 2, "detail_cache_seconds": 21600},
+    {"id": "miyoushe-tot", "name": "米游社 · 未定事件簿", "provider": "miyoushe", "game": "tot", "page_size": 15, "max_pages": 2, "news_types": [3, 1], "detail_cache_seconds": 21600},
+    {"id": "miyoushe-xbyd", "name": "米游社 · 星布谷地", "provider": "miyoushe", "game": "xbyd", "page_size": 15, "max_pages": 2, "detail_cache_seconds": 21600},
     {"id": "akasha-genshin", "name": "Akasha 聚合 · 原神（备用）", "provider": "akasha", "game": "genshin", "fallback_for": "miyoushe-genshin"},
     {"id": "akasha-hsr", "name": "Akasha 聚合 · 崩坏：星穹铁道（备用）", "provider": "akasha", "game": "hsr", "fallback_for": "miyoushe-hsr"},
     {"id": "akasha-zzz", "name": "Akasha 聚合 · 绝区零（备用）", "provider": "akasha", "game": "zzz", "fallback_for": "miyoushe-zzz"},
+    {"id": "fandom-hsr-banners", "name": "Fandom Wiki · 崩坏：星穹铁道卡池（备用）", "provider": "fandom", "game": "hsr", "fallback_for": "miyoushe-hsr"},
+    {"id": "fandom-zzz-banners", "name": "Fandom Wiki · 绝区零卡池（备用）", "provider": "fandom", "game": "zzz", "fallback_for": "miyoushe-zzz"},
     {"id": "social-xbyd-xiaohongshu", "name": "小红书 · 星布谷地（企业认证）", "provider": "social", "platform": "小红书", "game": "xbyd", "url": "https://xhslink.cn/o/30l6ANyp4I5", "official_verified": true, "read_only": true},
-    {"id": "social-xbyd-weibo", "name": "微博 · 星布谷地（企业认证）", "provider": "social", "platform": "微博", "game": "xbyd", "url": "https://weibo.com/u/7905092110", "official_verified": true, "read_only": true}
+    {"id": "social-xbyd-weibo", "name": "微博 · 星布谷地（企业认证）", "provider": "social", "platform": "微博", "game": "xbyd", "url": "https://weibo.com/u/7905092110", "official_verified": true, "read_only": true},
+    {"id": "social-genshin-bilibili", "name": "B站 · 原神（已登记账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "genshin", "uid": "401742377", "url": "https://space.bilibili.com/401742377", "placeholder": true, "official_verified": true, "read_only": true},
+    {"id": "social-hsr-bilibili", "name": "B站 · 崩坏：星穹铁道（已登记账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "hsr", "uid": "1340190821", "url": "https://space.bilibili.com/1340190821", "placeholder": true, "official_verified": true, "read_only": true},
+    {"id": "social-zzz-bilibili", "name": "B站 · 绝区零（已核验官方账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "zzz", "uid": "1636034895", "url": "https://space.bilibili.com/1636034895", "placeholder": true, "official_verified": true, "read_only": true},
+    {"id": "social-hi3-bilibili", "name": "B站 · 崩坏3（已登记账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "hi3", "uid": "27534330", "url": "https://space.bilibili.com/27534330", "placeholder": true, "official_verified": true, "read_only": true},
+    {"id": "social-tot-bilibili", "name": "B站 · 未定事件簿（已登记账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "tot", "uid": "436175352", "url": "https://space.bilibili.com/436175352", "placeholder": true, "official_verified": true, "read_only": true},
+    {"id": "social-xbyd-bilibili", "name": "B站 · 星布谷地（已登记账号，接口待恢复）", "provider": "social", "platform": "B站", "game": "xbyd", "uid": "3546622923377024", "url": "https://space.bilibili.com/3546622923377024", "placeholder": true, "official_verified": true, "read_only": true}
   ]
 }

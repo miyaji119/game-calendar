@@ -8,7 +8,7 @@ import logging
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from http.client import HTTPException
 from datetime import datetime
 from pathlib import Path
@@ -18,10 +18,11 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-from calendar_core import DataError, Event, UTC, dotted, normalize_event, normalize_scope, reconcile
+from calendar_core import DataError, Event, SCOPE_NAMES, TYPE_NAMES, UTC, dotted, normalize_event, normalize_scope, reconcile
 from miyoushe import collect, validate_source
 from miyoushe_pipeline import CollectionPending, IncrementalCollector
 from akasha import collect as collect_akasha, validate_source as validate_akasha
+from fandom import collect as collect_fandom, validate_source as validate_fandom
 from social import collect as collect_social, validate_source as validate_social
 from time import time
 
@@ -49,8 +50,10 @@ def load_config(path: Path) -> dict:
             validate_akasha(source)
         elif source.get("provider") == "social":
             validate_social(source)
+        elif source.get("provider") == "fandom":
+            validate_fandom(source)
         elif source.get("provider") not in (None, "json"):
-            raise DataError("provider 仅支持 json、miyoushe、akasha 或 social")
+            raise DataError("provider 仅支持 json、miyoushe、akasha、fandom 或 social")
         elif bool(source.get("url")) == bool(source.get("file")):
             raise DataError(f"{source['id']} 必须且只能配置 url 或 file")
         for key in ("name", "url", "file", "events_path", "game", "scope"):
@@ -103,6 +106,16 @@ class SourceStore:
         self.reports: dict[str, dict] = {}
         self.cache_dir = directory / "cache"
         self.pipeline = IncrementalCollector(self.cache_dir)
+        self.corrections_path = directory / "corrections.json"
+        self.corrections: dict[str, dict] = {}
+        if not demo:
+            try:
+                saved_corrections = json.loads(self.corrections_path.read_text(encoding="utf-8"))
+                if isinstance(saved_corrections, dict):
+                    self.corrections = {uid: value for uid, value in saved_corrections.items()
+                                        if isinstance(uid, str) and isinstance(value, dict)}
+            except (OSError, ValueError, TypeError):
+                pass
         for source in config["sources"]:
             entry = {"events": [], "fetched_at": None, "error": None, "warnings": [], "report": {}, "available": False, "next_due": 0}
             if not demo:
@@ -115,10 +128,14 @@ class SourceStore:
                         entry.update(events=events, fetched_at=saved["fetched_at"],
                                      warnings=saved.get("warnings", []), report=saved.get("report", {}),
                                      error=saved.get("error"), available=saved.get("available", bool(saved["fetched_at"])))
-                        if source.get("provider") == "miyoushe":
-                            due = saved.get("next_due", 0)
-                            if type(due) in (int, float) and 0 <= due < 253402300799:
-                                entry["next_due"] = due
+                        # Keep the refresh deadline for every provider.  The
+                        # previous implementation restored it only for the
+                        # MiYouShe pipeline, so Akasha/social sources were
+                        # fetched again whenever the browser-owned process
+                        # restarted.
+                        due = saved.get("next_due", 0)
+                        if type(due) in (int, float) and 0 <= due < 253402300799:
+                            entry["next_due"] = due
                         break
                     except (OSError, ValueError, TypeError, KeyError):
                         pass
@@ -148,7 +165,7 @@ class SourceStore:
             return
         entry = self.entries[source["id"]]
         try:
-            self.cache_dir.mkdir(exist_ok=True)
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
             path = self.cache_path(source)
             temporary = path.with_suffix(".tmp")
             temporary.write_text(json.dumps({"events": [asdict(e) for e in entry["events"]], "fetched_at": entry["fetched_at"],
@@ -156,7 +173,7 @@ class SourceStore:
                                             "available": entry["available"], "error": entry["error"], "next_due": entry["next_due"]}, ensure_ascii=False), encoding="utf-8")
             temporary.replace(path)
         except OSError:
-            logging.warning("无法持久化数据源 %s 缓存；仍保留内存快照", source["id"])
+            logging.warning("无法持久化数据源 %s 缓存到 %s；仍保留内存快照", source["id"], self.cache_dir)
 
     def fetch(self, source: dict):
         if source.get("provider") == "miyoushe":
@@ -191,6 +208,12 @@ class SourceStore:
             now = datetime.now(UTC)
             events = [normalize_event(record, source, now) for record in records]
             return events, ["第三方聚合备用源；官方米游社源就绪后将优先使用官方活动"], now.isoformat()
+        if source.get("provider") == "fandom":
+            records, report = collect_fandom(source)
+            self.reports[source["id"]] = report
+            now = datetime.now(UTC)
+            events = [normalize_event(record, source, now) for record in records]
+            return events, ["第三方社区 Wiki 卡池备用源；官方米游社源就绪后将优先使用官方活动"], now.isoformat()
         if source.get("provider") == "social":
             records, report = collect_social(source)
             self.reports[source["id"]] = report
@@ -243,22 +266,23 @@ class SourceStore:
                 "fetched_at": entry["fetched_at"], "count": len(entry["events"]),
                 "available": entry["available"], "stale": bool(entry["error"] and entry["available"]),
                 "error": entry["error"], "warnings": entry["warnings"],
-                "kind": source.get("provider", "json"), "game": source.get("game") if source.get("provider") in ("miyoushe", "akasha", "social") else None,
+                "kind": source.get("provider", "json"), "game": source.get("game") if source.get("provider") in ("miyoushe", "akasha", "fandom", "social") else None,
                 "fallback_for": source.get("fallback_for"), "report": entry.get("report", {}),
                 "retry_at": datetime.fromtimestamp(entry["next_due"], UTC).isoformat() if entry["error"] and entry["next_due"] else None,
             })
         status_by_id = {status["id"]: status for status in statuses}
         official_ready = {
             status["game"] for status in statuses
-            if status["kind"] == "miyoushe" and status.get("game")
+             if status["kind"] == "miyoushe" and status.get("game")
             and status["available"] and not status["stale"] and not status["error"]
         }
         fallback_games = {
             status.get("game") for status in statuses
-            if status.get("kind") == "akasha" and status.get("game")
+             if status.get("kind") in ("akasha", "fandom") and status.get("game")
             and status.get("available") and not status.get("stale") and not status.get("error")
         }
         events = []
+        seen_fallback = set()
         for source in self.config["sources"]:
             if source.get("fallback_for"):
                 primary = status_by_id.get(source["fallback_for"], {})
@@ -269,8 +293,71 @@ class SourceStore:
                 # the official source is unavailable. Avoid duplicate schedules
                 # with different source-derived UIDs.
                 continue
-            events.extend(self.entries[source["id"]]["events"])
-        return events, statuses
+            for event in self.entries[source["id"]]["events"]:
+                # Akasha and Fandom can describe the same banner; keep the
+                # first configured fallback while retaining unique events.
+                key = (event.game, event.title, event.start, event.end, event.category)
+                if source.get("provider") in ("akasha", "fandom") and key in seen_fallback:
+                    continue
+                if source.get("provider") in ("akasha", "fandom"):
+                    seen_fallback.add(key)
+                events.append(event)
+        return self._apply_corrections(events), statuses
+
+    def _apply_corrections(self, events: list[Event]) -> list[Event]:
+        corrected = []
+        for event in events:
+            values = self.corrections.get(event.uid)
+            if not values:
+                corrected.append(event)
+                continue
+            allowed = {key: values[key] for key in ("title", "description", "category", "scope") if key in values}
+            corrected.append(replace(event, **allowed))
+        return corrected
+
+    def _persist_corrections(self):
+        if self.demo:
+            return
+        self.directory.mkdir(parents=True, exist_ok=True)
+        temporary = self.corrections_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(self.corrections, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(self.corrections_path)
+
+    def apply_correction(self, uid: str, changes: dict) -> Event:
+        if not isinstance(uid, str) or not uid.strip():
+            raise DataError("uid 必须是非空字符串")
+        if not isinstance(changes, dict) or not changes:
+            raise DataError("至少需要提供一个可修改字段")
+        allowed = {"title", "description", "category", "scope"}
+        unknown = set(changes) - allowed
+        if unknown:
+            raise DataError("不支持修改字段：" + ", ".join(sorted(unknown)))
+        validated = {}
+        for key, value in changes.items():
+            if key == "title":
+                if not isinstance(value, str) or not value.strip() or len(value) > 200:
+                    raise DataError("title 必须为 1–200 个字符的非空文本")
+                validated[key] = value.strip()
+            elif key == "description":
+                if not isinstance(value, str) or len(value) > 5000:
+                    raise DataError("description 最多 5000 个字符")
+                validated[key] = value
+            elif key == "category":
+                if not isinstance(value, str) or value not in TYPE_NAMES:
+                    raise DataError("category 不是支持的活动类型")
+                validated[key] = value
+            elif key == "scope":
+                if not isinstance(value, str) or value not in SCOPE_NAMES:
+                    raise DataError("scope 不是支持的参与场景")
+                validated[key] = value
+        with self.lock:
+            raw_event = next((event for entry in self.entries.values() for event in entry["events"] if event.uid == uid), None)
+            if raw_event is None:
+                raise KeyError(uid)
+            self.corrections[uid] = {**self.corrections.get(uid, {}), **validated,
+                                     "updated_at": datetime.now(UTC).isoformat()}
+            self._persist_corrections()
+            return replace(raw_event, **validated)
 
     def _start_background_refresh(self):
         if self.refreshing or monotonic() < self.next_refresh:
@@ -309,8 +396,14 @@ class SourceStore:
                 self.pipeline.begin_batch()
                 # JSON endpoints may run in parallel; MiYouShe jobs rotate fairly
                 # within one shared, bounded HTTP budget, never competing for it.
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    pending = {s["id"]: pool.submit(self.fetch, s) for s in due if s.get("provider") != "miyoushe"}
+                parallel_sources = [s for s in due if s.get("provider") != "miyoushe"]
+                # Third-party fallbacks use their own fixed HTTPS endpoints and
+                # do not share MiYouShe's rate gate. Run a small bounded pool so
+                # a slow fallback cannot delay the others; keep the cap below
+                # unbounded fan-out to avoid turning refreshes into a burst.
+                workers = min(4, max(1, len(parallel_sources)))
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    pending = {s["id"]: pool.submit(self.fetch, s) for s in parallel_sources}
                 ordered = sorted((s for s in due if s.get("provider") == "miyoushe"), key=self.pipeline.priority)
                 ordered += [s for s in due if s.get("provider") != "miyoushe"]
                 for source in ordered:
@@ -343,7 +436,7 @@ def required_statuses(statuses: list[dict], params: dict, official_only: bool = 
     games = {game for game in params.get("games", [""])[0].split(",") if game}
     selected = [s for s in statuses if not games or not s.get("game") or s["game"] in games]
     if official_only:
-        return [s for s in selected if s.get("kind") not in ("akasha", "social")]
+        return [s for s in selected if s.get("kind") not in ("akasha", "fandom", "social")]
     result = []
     by_game = {}
     for status in selected:
@@ -353,7 +446,7 @@ def required_statuses(statuses: list[dict], params: dict, official_only: bool = 
             result.append(status)
     for game, group in by_game.items():
         official = [s for s in group if s.get("kind") == "miyoushe"]
-        fallback = [s for s in group if s.get("kind") == "akasha"]
+        fallback = [s for s in group if s.get("kind") in ("akasha", "fandom")]
         social = [s for s in group if s.get("kind") == "social"]
         healthy_official = [s for s in official if s["available"] and not s["stale"] and not s["error"]]
         healthy_fallback = [s for s in fallback if s["available"] and not s["stale"] and not s["error"]]

@@ -16,7 +16,6 @@
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="26" height="23" rx="5"/><path d="M10 3v7m12-7v7M3 14h26m-20 6h5m5 0h5m-15 5h5"/></svg>
       <span>活动手账<span class="brand-dot">.</span></span>
     </a>
-    <span class="masthead-note">GAME DAYS, IN ONE PLACE</span>
     <a class="guide-link" href="#ios-guide">iOS 导入指南 <span aria-hidden="true">↗</span></a>
   </header>
 
@@ -24,8 +23,8 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow"><span class="small-line"></span> 你的游戏，有自己的日程</p>
-        <h1 id="hero-title">给热爱，<span class="hero-accent">留个时间。</span></h1>
-        <p class="hero-description">六个世界，一份日程。筛出你关心的活动，再写进已有的游戏日历。</p>
+        <h1 id="hero-title">游戏活动日历</h1>
+        <p class="hero-description">筛出你关心的活动，再写进已有的游戏日历。</p>
         <nav class="hero-links" aria-label="页面快捷入口"><a href="#filter-panel">选择游戏与活动 ↓</a><a href="#export-panel">导入日历 ↗</a></nav>
       </div>
       <div class="date-print" aria-label="今天的日期">
@@ -36,14 +35,18 @@
       </div>
     </section>
 
-    <div id="source-banner" class="notice" role="status">正在读取活动数据；米游社按低频批次采集，进度会保存，可断点续采…</div>
-    <p id="lifecycle-note" class="small-note" role="status" hidden></p>
-    <div class="load-feedback" id="load-feedback" role="status" hidden><span class="loading-dot" aria-hidden="true"></span><span>正在读取本批数据。首次可能需多批次；进度与冷却会保存，无需反复刷新。</span></div>
-    <button id="retry-load" class="text-button retry-button" hidden>重新读取数据</button>
-    <details id="source-details" class="source-details" hidden>
-      <summary id="source-summary">数据来源与待核对公告</summary>
-      <p class="small-note">只导入公告文字中可确认的起止时间。图片时间、更新后开放、多段时间等不会猜测；待核对不等于没有活动，也不会写入日历。</p>
-      <div id="source-reports"></div>
+    <details id="status-window" class="status-window" open>
+      <summary>数据读取状态</summary>
+      <div id="source-banner" class="notice" role="status">正在读取活动数据；米游社按低频批次采集，进度会保存，可断点续采…</div>
+      <p id="lifecycle-note" class="small-note" role="status" hidden></p>
+      <div id="load-progress" class="status-progress" role="progressbar" aria-label="正在读取活动数据" hidden><span></span></div>
+      <div class="load-feedback" id="load-feedback" role="status" hidden><span class="loading-dot" aria-hidden="true"></span><span>正在读取本批数据。首次可能需多批次；进度与冷却会保存，无需反复刷新。</span></div>
+      <button id="retry-load" class="text-button retry-button" hidden>重新读取数据</button>
+      <details id="source-details" class="source-details" hidden>
+        <summary id="source-summary">数据来源与待核对公告</summary>
+        <p class="small-note">只导入公告文字中可确认的起止时间。图片时间、更新后开放、多段时间等不会猜测；待核对不等于没有活动，也不会写入日历。</p>
+        <div id="source-reports"></div>
+      </details>
     </details>
 
     <section class="filter-shelf" aria-label="关注的游戏和活动筛选">
@@ -84,7 +87,7 @@
         </div>
 
         <div class="filters">
-          <label class="search-label" for="search">搜索活动<input id="search" type="search" placeholder="活动名称、关键词…" maxlength="200"></label>
+           <label class="search-label" for="search">搜索活动<input id="search" name="search" type="search" autocomplete="off" placeholder="活动名称、关键词…" maxlength="200"></label>
           <label for="date-from">开始日期<input type="date" id="date-from" aria-describedby="filter-error"></label>
           <label for="date-to">结束日期<input type="date" id="date-to" aria-describedby="filter-error"></label>
           <div class="date-presets" role="group" aria-label="日期快捷筛选"><button id="date-today" aria-pressed="false">今天</button><button id="date-week" aria-pressed="false">未来 7 天</button><button id="clear-filters" class="text-button">清除搜索与日期</button></div>
@@ -101,10 +104,11 @@
       <aside class="settings-column" aria-label="日历配置与导出">
         <section class="settings-card" id="export-panel" aria-labelledby="export-title">
           <p class="eyebrow">03 / TAKE IT WITH YOU</p><h2 id="export-title">把日程，带在身边。</h2>
-          <p class="card-description">写入已有日历、只读订阅与单次导入，是三种不同方式。</p>
+          <p class="card-description">选择一种导入方式。</p>
           <p id="export-summary" class="export-summary">请选择你关注的游戏。</p>
           <p id="connection-note" class="connection-note" hidden></p>
           <label for="calendar-mode">日历呈现方式<select id="calendar-mode"><option value="full">完整活动时段</option><option value="end">只记录截止日 / 截止时间</option><option value="start">只记录开始日 / 开始时间</option></select></label>
+          <label for="event-title">导入标题模板<input id="event-title" name="event-title" autocomplete="off" maxlength="120" placeholder="默认标题；可用 {game_name} · {title}"><span class="small-note">可用 {title}、{game}、{game_name}；留空保持默认标题。</span></label>
           <details class="export-extra"><summary>ICS 提醒设置</summary><label for="reminder">提前提醒<select id="reminder"><option value="0">不提醒</option><option value="15">提前 15 分钟</option><option value="60">提前 1 小时</option><option value="1440">提前 1 天</option></select></label><p class="small-note">仅用于下载与订阅；快捷指令提醒在 iPhone 中设置。提醒相对日程开始时间；需要截止提醒，请选“只记录截止”。全天日程从 00:00 起算。</p></details>
           <div class="shortcut-panel">
             <h3>已有游戏日历？写到原处。</h3>
@@ -129,12 +133,29 @@
 
         <section class="guide-card" id="ios-guide" aria-labelledby="guide-title">
           <p class="eyebrow">A LITTLE HOW-TO</p><h2 id="guide-title">在 iPhone 上见。</h2>
-          <ol><li><strong>写进你已建的六个日历</strong><p>按“首次配置与去重步骤”创建快捷指令，为各游戏选择真实日历。完成后点“写入已有游戏日历”，或设置定时个人自动化。</p></li><li><strong>想用只读订阅？</strong><p>点“订阅到 Apple 日历”会另外创建订阅日历，不会合并到原神等已有日历。也可在日历 App 的“添加订阅日历”粘贴订阅地址。</p></li><li><strong>只想导入一次？</strong><p>下载 .ics，用邮件附件打开并添加；也可在 Mac 日历中选择目标 iCloud 日历导入。部分 iOS 版本不能直接从“文件”App 批量导入。</p></li></ol>
-          <p class="guide-footnote">订阅日历只读；系统可能忽略或关闭订阅提醒。一次性导入不会自动更新，重复导入也可能产生重复日程。</p>
+          <details class="guide-details"><summary>查看三种导入方式</summary>
+            <ol><li><strong>写进你已建的六个日历</strong><p>按“首次配置与去重步骤”创建快捷指令，为各游戏选择真实日历。完成后点“写入已有游戏日历”，或设置定时个人自动化。</p></li><li><strong>想用只读订阅？</strong><p>点“订阅到 Apple 日历”会另外创建订阅日历，不会合并到原神等已有日历。也可在日历 App 的“添加订阅日历”粘贴订阅地址。</p></li><li><strong>只想导入一次？</strong><p>下载 .ics，用邮件附件打开并添加；也可在 Mac 日历中选择目标 iCloud 日历导入。部分 iOS 版本不能直接从“文件”App 批量导入。</p></li></ol>
+            <p class="guide-footnote">订阅日历只读；系统可能忽略或关闭订阅提醒。一次性导入不会自动更新，重复导入也可能产生重复日程。</p>
+          </details>
         </section>
       </aside>
     </div>
-    <footer><span>活动手账 · 给热爱留个时间</span><span>数据以游戏内公告为准 · 无需游戏账号</span></footer>
+     <dialog id="edit-event-dialog" aria-labelledby="edit-event-title" aria-describedby="edit-event-help">
+       <form id="edit-event-form" method="dialog">
+         <h2 id="edit-event-title">纠正活动信息</h2>
+         <p id="edit-event-help" class="small-note">修改只保存在本地，不会改变官方原始公告。</p>
+         <input id="edit-event-uid" name="uid" type="hidden">
+         <label for="edit-event-name">标题<input id="edit-event-name" name="title" autocomplete="off" maxlength="200" required></label>
+         <label for="edit-event-description">说明 / 内容<textarea id="edit-event-description" name="description" autocomplete="off" maxlength="5000" rows="7"></textarea></label>
+         <div class="edit-event-fields">
+           <label for="edit-event-category">活动分类<select id="edit-event-category" name="category"></select></label>
+           <label for="edit-event-scope">参与场景<select id="edit-event-scope" name="scope"></select></label>
+         </div>
+         <p id="edit-event-status" class="field-error" role="alert" aria-live="assertive" hidden></p>
+        <div class="dialog-actions"><button type="button" id="edit-event-cancel" class="button button-secondary">取消</button><button type="submit" id="edit-event-save" class="button button-primary">保存纠正</button></div>
+      </form>
+    </dialog>
+    <footer><span>活动手账 · 游戏活动日历</span><span>数据以游戏内公告为准 · 无需游戏账号</span></footer>
   </main>
 </body>
 </html>

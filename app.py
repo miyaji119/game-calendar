@@ -8,13 +8,14 @@ import hashlib
 import json
 import logging
 import secrets
+import time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from calendar_core import DEFAULT_CALENDAR_NAME, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, TYPE_NAMES, UTC, filter_events, make_calendar, parse_time
+from calendar_core import DEFAULT_CALENDAR_NAME, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, TYPE_NAMES, UTC, filter_events, make_calendar, parse_time, validate_title_template
 from sources import SourceStore, load_config, required_statuses
 from shortcuts_api import shortcut_payload
 from miyoushe import live_config
@@ -36,6 +37,10 @@ def calendar_options(params: dict) -> tuple[str, int]:
     if mode not in ("full", "start", "end") or reminder not in (0, 15, 60, 1440):
         raise DataError("无效日历模式或提醒间隔")
     return mode, reminder
+
+
+def title_option(params: dict) -> str | None:
+    return validate_title_template(params.get("title", [""])[0])
 
 
 def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
@@ -69,7 +74,30 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
             self.do_GET()
 
         def do_POST(self):
-            if urlsplit(self.path).path != "/api/lifecycle":
+            path = urlsplit(self.path).path
+            if path == "/api/corrections":
+                try:
+                    origin = self.headers.get("Origin")
+                    site = self.headers.get("Sec-Fetch-Site")
+                    if (origin and (urlsplit(origin).scheme not in ("http", "https") or urlsplit(origin).netloc != self.headers.get("Host"))) or (site and site not in ("same-origin", "none")):
+                        return self.json(403, {"error": "仅接受同源页面请求"})
+                    length = self.headers.get("Content-Length", "")
+                    if not length.isascii() or not length.isdigit() or len(length) > 5 or not 0 < int(length) <= 16384 or self.headers.get("Transfer-Encoding"):
+                        return self.json(413, {"error": "纠错请求大小无效"})
+                    self.connection.settimeout(3)
+                    raw = self.rfile.read(int(length))
+                    if len(raw) != int(length):
+                        raise ValueError("纠错请求不完整")
+                    data = json.loads(raw)
+                    if not isinstance(data, dict) or not isinstance(data.get("uid"), str):
+                        raise ValueError("纠错请求格式无效")
+                    event = store.apply_correction(data["uid"], {key: value for key, value in data.items() if key != "uid"})
+                    return self.json(200, {"ok": True, "event": asdict(event)})
+                except KeyError:
+                    return self.json(404, {"error": "活动不存在或已不在当前数据源中"})
+                except (DataError, ValueError, OSError) as exc:
+                    return self.json(400, {"error": str(exc) if isinstance(exc, (DataError, ValueError)) else "纠错请求读取失败"})
+            if path != "/api/lifecycle":
                 return self.json(404, {"error": "未找到资源"})
             if lifetime is None:
                 return self.json(409, {"error": "服务为常驻模式"})
@@ -118,6 +146,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                 if len(self.path) > 8192:
                     return self.json(414, {"error": "筛选参数过长"})
                 mode, reminder = calendar_options(params)
+                title = title_option(params)
                 all_events, statuses = store.snapshot()
                 required = required_statuses(statuses, params, official_only=path == "/api/shortcuts")
                 selected = filter_events(all_events, params)
@@ -129,7 +158,13 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                     if any(not s["available"] or s["stale"] or s["error"] for s in required):
                         return self.send(503, json.dumps({"ok": False, "error": "数据源不完整或已过期，暂停写入已有日历"}, ensure_ascii=False).encode(),
                                          extra={"Retry-After": self.retry_delay(required)})
-                    return self.json(200, shortcut_payload(selected, mode, store.demo))
+                    # Personal-calendar writes must never introduce events
+                    # whose exclusive end has already passed. Historical
+                    # events remain visible/exportable for review, but the
+                    # upsert feed treats them as a no-op rather than adding
+                    # them to an existing calendar.
+                    write_events = [event for event in selected if event.end_at() > datetime.now(UTC)]
+                    return self.json(200, shortcut_payload(write_events, mode, store.demo, title))
                 if path == "/api/events":
                     games = {**GAME_NAMES, **{e.game: e.game_name for e in all_events}}
                     return self.json(200, {
@@ -144,7 +179,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                 if any(not source["available"] for source in required):
                     return self.send(503, b'{"error":"Calendar source unavailable; retry later"}', extra={"Retry-After": self.retry_delay(required)})
                 name = store.config.get("calendar_name", DEFAULT_CALENDAR_NAME)
-                body = make_calendar(selected, name + (" · 示例" if store.demo else ""), mode, reminder)
+                body = make_calendar(selected, name + (" · 示例" if store.demo else ""), mode, reminder, title)
                 etag = '"' + hashlib.sha256(body).hexdigest() + '"'
                 headers = {"ETag": etag, "Cache-Control": "private, max-age=60", "X-Calendar-Stale": str(any(s["stale"] for s in required)).lower()}
                 if params.get("download", [""])[0] == "1":
@@ -160,10 +195,9 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                 self.json(500, {"error": "本地文件读取失败"})
 
         def log_message(self, format: str, *args):
-            # Log only the method/status, never full URLs with query filters.
-            if urlsplit(self.path).path == "/api/lifecycle" and len(args) > 1 and args[1] == "200":
-                return
-            logging.info("%s %s", self.command, args[1] if len(args) > 1 else "")
+            # The UI already presents request errors; avoid one line per poll,
+            # heartbeat, asset and calendar request in the terminal.
+            return
 
     return Handler
 
@@ -177,14 +211,18 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="默认仅本机；局域网用 0.0.0.0")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--keep-running", action="store_true", help="关闭网页后仍保持服务，用于持续订阅 / iOS 自动化")
+    parser.add_argument("--prefetch", action="store_true", help="不启动网页，先刷新数据并写入缓存后退出")
     parser.add_argument("--export", type=Path, help="生成 ICS 文件后退出，无需启动网页")
     parser.add_argument("--games", default="", help="导出游戏：" + ",".join(GAME_NAMES))
     parser.add_argument("--types", default="", help="导出类型：" + ",".join(TYPE_NAMES))
     parser.add_argument("--scopes", default="", help="参与场景：" + ",".join(SCOPE_NAMES))
     parser.add_argument("--mode", choices=("full", "start", "end"), default="full")
     parser.add_argument("--reminder", type=int, choices=(0, 15, 60, 1440), default=0, help="提前提醒分钟数")
+    parser.add_argument("--title", default="", help="导入日历的活动标题模板，可用 {title} / {game} / {game_name}")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if args.prefetch and args.export:
+        parser.error("--prefetch 不能与 --export 同时使用")
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
     try:
         if args.demo:
             config = {"sources": [{"id": "demo", "name": "虚构示例 · 非官方活动", "file": "data/events.example.json"}]}
@@ -196,14 +234,39 @@ def main():
             directory = args.config.resolve().parent
         # Return the cached view immediately; source refreshes continue in a
         # daemon worker and the page follows the reported retry time.
-        store = SourceStore(config, directory, demo=args.demo, background_refresh=not args.export)
+        store = SourceStore(config, directory, demo=args.demo, background_refresh=not args.export and not args.prefetch)
+        if args.prefetch:
+            while True:
+                events, statuses = store.snapshot()
+                required = required_statuses(statuses, {"games": [""]}, official_only=True)
+                pending = [s for s in required if not s["available"] or s["stale"] or s["error"]]
+                done = len(required) - len(pending)
+                width = 20
+                filled = int(width * done / len(required)) if required else width
+                bar = "█" * filled + "·" * (width - filled)
+                print(f"\r预加载 [{bar}] {done}/{len(required)} 个来源 · 已发现 {len(events)} 条活动", end="", flush=True)
+                if not pending:
+                    print()
+                    if args.demo:
+                        print(f"已预加载 {len(events)} 条活动；示例模式不写入缓存。")
+                    else:
+                        print(f"已预加载 {len(events)} 条活动，缓存已更新：{store.cache_dir}")
+                    return
+                waits = [(parse_time(s["retry_at"]) - datetime.now(UTC)).total_seconds()
+                         for s in pending if s.get("retry_at")]
+                if not waits:
+                    print()
+                    raise DataError("数据源未能完成刷新：" + "；".join(s["error"] or "无可用快照" for s in pending))
+                wait = max(1, int(min(waits)) + 1)
+                print(f"\n数据仍在分批读取，约 {wait} 秒后继续…")
+                time.sleep(wait)
         if args.export:
             events, statuses = store.snapshot()
             required = required_statuses(statuses, {"games": [args.games]}, official_only=True)
             if any(s["error"] or not s["available"] for s in required):
                 raise DataError("所选数据源尚未完整，取消导出：" + "；".join(s["error"] or "无可用快照" for s in required if s["error"] or not s["available"]))
             events = filter_events(events, {"games": [args.games], "types": [args.types], "scopes": [args.scopes]})
-            args.export.write_bytes(make_calendar(events, f"{PROJECT_NAME} · 示例" if args.demo else config.get("calendar_name", DEFAULT_CALENDAR_NAME), args.mode, args.reminder))
+            args.export.write_bytes(make_calendar(events, f"{PROJECT_NAME} · 示例" if args.demo else config.get("calendar_name", DEFAULT_CALENDAR_NAME), args.mode, args.reminder, args.title))
             print(f"已导出 {len(events)} 条活动：{args.export.resolve()}")
             return
         lifetime = None if args.keep_running else BrowserLifetime()
@@ -212,7 +275,7 @@ def main():
         if args.demo:
             print("示例模式：所有活动均为虚构，不是实时游戏排期。")
         elif any(s.get("provider") == "miyoushe" for s in config["sources"]):
-            print("真实数据：米游社官方公告；低频分批采集，断点与风控冷却持久化。首次可能需多次间隔读取；进度、续采时间及待核对公告见网页。")
+             print("真实数据：米游社官方公告；低频分批采集，断点与风控冷却持久化；另有聚合与 Wiki 卡池备用源。进度、续采时间及待核对公告见网页。")
         if not args.demo and args.host != "127.0.0.1":
             print("注意：服务不含登录验证；公网部署请使用 HTTPS 反向代理和访问控制。")
         print("常驻模式：关闭网页不会停服，按 Ctrl+C 退出。" if lifetime is None else "随网页退出：最后一个页面关闭约 10 秒后停服；日历地址随之不可用。")

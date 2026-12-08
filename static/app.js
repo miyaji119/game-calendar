@@ -12,6 +12,7 @@ const state = { events: [], games: new Set(Object.keys(GAME_NAMES)), types: new 
   scopes: new Set(Object.keys(SCOPE_NAMES)),
   month: null, today: "", available: false, fresh: false, demo: false, publicBase: "", loaded: false, loading: true, limit: 50,
   status: "all", calendarFocus: "", gameMeta: [], sources: [], readFailed: false };
+let correctionReturnFocus = null;
 let continuationTimer, continuationAt = 0;
 const timeCache = new WeakMap();
 
@@ -31,6 +32,19 @@ function node(tag, className, text) {
   if (className) el.className = className;
   if (text !== undefined) el.textContent = text;
   return el;
+}
+function setText(id, value) {
+  const element = $(id);
+  if (element.textContent !== value) element.textContent = value;
+}
+function setValue(id, value) {
+  const element = $(id);
+  if (element.value !== value) element.value = value;
+}
+function updateLoadProgress(sources = state.sources) {
+  const active = state.loading || sources.some((source) => ["collecting", "cooldown", "retry_wait"].includes(source.report?.state));
+  $("load-progress").hidden = !active;
+  $("load-feedback").hidden = !active;
 }
 function gameClass(game) { return Object.hasOwn(GAME_NAMES, game) ? game : "other"; }
 function gameLogo(game, name = GAME_NAMES[game] || "游戏") {
@@ -108,6 +122,8 @@ function paramsFor(subscribe = false) {
   const params = new URLSearchParams({ games: [...state.games].sort().join(","), types: [...state.types].sort().join(","),
     scopes: [...state.scopes].sort().join(","),
     mode: $("calendar-mode").value, reminder: $("reminder").value });
+  const title = $("event-title").value.trim();
+  if (title) params.set("title", title);
   if (!subscribe) {
     if ($("search").value.trim()) params.set("q", $("search").value.trim());
     if ($("date-from").value) params.set("from", $("date-from").value);
@@ -129,13 +145,13 @@ function updateActions() {
   const base = state.publicBase || location.origin;
   const url = new URL(`${base.replace(/\/$/, "")}/calendar.ics`);
   url.search = paramsFor(true).toString();
-  $("subscription-url").value = valid ? url.href : "";
+  setValue("subscription-url", valid ? url.href : "");
   $("subscribe").href = valid ? url.href.replace(/^https?:/, "webcal:") : "#";
   const shortcutUrl = new URL(`${base.replace(/\/$/, "")}/api/shortcuts`);
   const shortcutParams = paramsFor(true);
   shortcutParams.delete("reminder");
   shortcutUrl.search = shortcutParams.toString();
-  $("shortcut-url").value = shortcutValid ? shortcutUrl.href : "";
+  setValue("shortcut-url", shortcutValid ? shortcutUrl.href : "");
   $("copy-shortcut-url").disabled = !shortcutValid;
   setActionEnabled("run-shortcut", shortcutValid);
   const launch = new URL("shortcuts://run-shortcut");
@@ -143,21 +159,24 @@ function updateActions() {
   $("run-shortcut").href = shortcutValid ? launch.href : "#";
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   $("connection-note").hidden = !local;
-  $("connection-note").textContent = local ? "当前本机地址在 iPhone 上不可用。请通过电脑的局域网 IP 或公网 HTTPS 打开本工具，再复制地址或运行快捷指令。" : "";
-  $("subscription-note").textContent = local
+  setText("connection-note", local ? "当前本机地址在 iPhone 上不可用。请通过电脑的局域网 IP 或公网 HTTPS 打开本工具，再复制地址或运行快捷指令。" : "");
+  const subscriptionNote = local
     ? "当前是本机地址，iPhone 无法访问。请用局域网 IP 打开网页，或配置公网 HTTPS 地址后订阅。"
     : "iPhone 必须能持续访问此地址；本机停止运行或离开局域网将无法更新。更新频率由 Apple 日历决定。";
-  $("shortcut-note").textContent = `${local ? "当前本机地址在 iPhone 上不可用，请改用电脑局域网 IP 或公网 HTTPS。" : "只跟随游戏、参与场景、类型、呈现方式，不含搜索、日期或活动状态。"} 提醒在快捷指令中设置。${state.demo ? "当前为虚构示例，勿直接写入正式游戏日历。" : ""}`;
-  if (state.loaded && !state.fresh) $("shortcut-note").textContent = "数据源尚未完整获取，或刷新失败；已暂停写入已有日历，避免把过期排期写入你的日历。";
+  setText("subscription-note", subscriptionNote);
+  const shortcutNote = state.loaded && !state.fresh
+    ? "数据源尚未完整获取，或刷新失败；已暂停写入已有日历，避免把过期排期写入你的日历。"
+    : `${local ? "当前本机地址在 iPhone 上不可用，请改用电脑的局域网 IP 或公网 HTTPS。" : "只跟随游戏、参与场景、类型、呈现方式，不含搜索、日期或活动状态。"} 提醒在快捷指令中设置。${state.demo ? "当前为虚构示例，勿直接写入正式游戏日历。" : ""}`;
+  setText("shortcut-note", shortcutNote);
   const count = visibleEvents().length;
-  $("export-summary").textContent = `当前快照 ${count} 项 · ${state.games.size} 款游戏。持续地址不含搜索、日期或状态。`;
+  setText("export-summary", `当前快照 ${count} 项 · ${state.games.size} 款游戏。持续地址不含搜索、日期或状态。`);
   const reason = state.loading ? "正在读取数据，完成后才可导出或写入。"
     : !state.available ? "数据尚不完整，导出、订阅与写入已暂停。请查看上方来源提示。"
     : !state.games.size || !state.types.size || !state.scopes.size ? "请至少选择一个游戏、一种参与场景和一种活动类型。"
     : dateError() ? "日期范围无效，暂不能下载；订阅与快捷指令不使用日期范围。"
     : !state.fresh ? "缓存仍可下载或订阅；来源刷新失败，已有日历写入已暂停。"
     : !count ? "没有匹配的快照活动；持续地址仍可等待后续活动。" : "";
-  $("export-reason").textContent = reason;
+  setText("export-reason", reason);
   $("export-reason").hidden = !reason;
 }
 function setActionEnabled(id, enabled) {
@@ -277,6 +296,17 @@ function eventTime(event) {
   }
   return `${formatTime(event.start)} — ${formatTime(event.end)}`;
 }
+function openCorrection(event) {
+  correctionReturnFocus = document.activeElement;
+  $("edit-event-uid").value = event.uid;
+  $("edit-event-name").value = event.title;
+  $("edit-event-description").value = event.description || "";
+  $("edit-event-category").value = event.category;
+  $("edit-event-scope").value = event.scope || "unknown";
+  $("edit-event-status").hidden = true;
+  $("edit-event-dialog").showModal();
+  $("edit-event-name").focus();
+}
 function renderEvents() {
   const events = visibleEvents().sort((a, b) => ($("event-sort").value === "end" ? endAt(a) - endAt(b) : startAt(a) - startAt(b)) || a.uid.localeCompare(b.uid));
   $("event-count").textContent = String(events.length);
@@ -284,9 +314,17 @@ function renderEvents() {
   $("list-note").textContent = events.length ? `已显示 ${Math.min(state.limit, events.length)} / ${events.length} 项；下载包含全部匹配活动，不受列表展开数量影响。` : "";
   $("events").replaceChildren();
   if (!events.length) {
+    const hiddenUnknown = state.games.has("xbyd") && !state.scopes.has("unknown") &&
+      state.events.some((event) => event.game === "xbyd" && (event.scope || "unknown") === "unknown");
     const empty = node("div", "empty-state");
     empty.append(node("strong", "", dateError() ? "日期范围需要调整。" : state.loaded ? "这段日程，暂时留白。" : "正在读取活动…"),
-      node("p", "", !state.available && state.loaded ? "数据源尚不可用。请检查配置，并查看上方错误提示。" : "试试其他游戏、场景、类型、状态或日期；恢复全部活动不会改变导入设置。"));
+      node("p", "", hiddenUnknown ? "星布谷地活动目前标记为“未分类”，请启用该参与场景。" :
+        !state.available && state.loaded ? "数据源尚不可用。请检查配置，并查看上方错误提示。" : "试试其他游戏、场景、类型、状态或日期；恢复全部活动不会改变导入设置。"));
+    if (hiddenUnknown) {
+      const showUnknown = node("button", "empty-reset", "显示未分类活动");
+      showUnknown.addEventListener("click", () => { state.scopes.add("unknown"); syncChoices(); render(); savePreferences(); });
+      empty.append(showUnknown);
+    }
     if (state.loaded && state.available) {
       const reset = node("button", "empty-reset", "恢复全部活动");
       reset.addEventListener("click", () => { resetFilters(); $("list-title").focus({ preventScroll: true }); });
@@ -336,6 +374,11 @@ function renderEvents() {
       link.setAttribute("aria-label", `${event.title} 来源公告（新窗口）`);
       actions.append(link);
     }
+    const correction = node("button", "", "纠正");
+    correction.type = "button";
+    correction.addEventListener("click", () => openCorrection(event));
+    correction.setAttribute("aria-label", `纠正 ${event.title} 的信息`);
+    actions.append(correction);
     article.append(node("div", "event-stripe"), content, actions);
     fragment.append(article);
   }
@@ -348,6 +391,31 @@ function renderEvents() {
       if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
     });
     $("events").append(more);
+  }
+}
+async function saveCorrection(event) {
+  const status = $("edit-event-status");
+  const save = $("edit-event-save");
+  status.hidden = true;
+  save.disabled = true;
+  save.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch("/api/corrections", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: $("edit-event-uid").value, title: $("edit-event-name").value,
+        description: $("edit-event-description").value, category: $("edit-event-category").value,
+        scope: $("edit-event-scope").value }) });
+    const data = await response.json();
+    if (!response.ok || !data.event) throw new Error(data.error || "保存纠正失败");
+    const index = state.events.findIndex((item) => item.uid === event.uid);
+    if (index >= 0) state.events[index] = data.event;
+    $("edit-event-dialog").close();
+    render();
+  } catch (error) {
+    status.textContent = error.message || "保存纠正失败，请稍后重试。";
+    status.hidden = false;
+  } finally {
+    save.disabled = false;
+    save.removeAttribute("aria-busy");
   }
 }
 function render() {
@@ -502,11 +570,14 @@ document.addEventListener("visibilitychange", () => {
 
 async function load() {
   if ($("refresh").disabled) return;
-  state.loading = true;
+  // Keep a usable cached view during manual/background refreshes. Only the
+  // first request blocks actions because there is no snapshot to show yet.
+  const initialLoad = !state.loaded;
+  state.loading = initialLoad;
   $("refresh").disabled = true;
-  $("refresh").textContent = "读取中…";
+  $("refresh").setAttribute("aria-busy", "true");
   $("events").setAttribute("aria-busy", "true");
-  $("load-feedback").hidden = false;
+  updateLoadProgress();
   $("retry-load").hidden = true;
   updateActions();
   for (const link of $("events").querySelectorAll('.event-actions a[href^="/calendar.ics"]')) {
@@ -529,6 +600,7 @@ async function load() {
     state.available = required.every((source) => source.available);
     state.fresh = official.length > 0 && official.every((source) => source.available && !source.stale && !source.error);
     state.loaded = true;
+    updateLoadProgress(data.sources);
     renderSources(data.sources);
     renderGames(data.games);
     renderLegend(data.games);
@@ -540,14 +612,14 @@ async function load() {
     const banner = $("source-banner");
     banner.className = `notice${errors.length ? (state.available ? " warning" : " error") : data.demo ? " warning" : ""}`;
     if (errors.length) {
-      banner.textContent = `${state.available ? "当前保留上次完整快照；来源续采 / 刷新尚未完成。" : "部分游戏尚未完成采集；请选择已有完整快照的游戏，或等待续采。"} 窗口可见时将按来源退避时间续采，不会绕过风控；导入仅校验所选游戏。 ${errors.map((s) => `${s.name}：${s.error}`).join("；")}`;
+      setText("source-banner", `${state.available ? "当前保留上次完整快照；来源续采 / 刷新尚未完成。" : "部分游戏尚未完成采集；请选择已有完整快照的游戏，或等待续采。"} 窗口可见时将按来源退避时间续采，不会绕过风控；导入仅校验所选游戏。 ${errors.map((s) => `${s.name}：${s.error}`).join("；")}`);
     } else if (data.demo) {
-      banner.textContent = "示例模式 · 以下活动均为虚构，不是官方实时排期。真实采集请用 python3 app.py --miyoushe 启动。";
+      setText("source-banner", "示例模式 · 以下活动均为虚构，不是官方实时排期。真实采集请用 python3 app.py --miyoushe 启动。");
     } else {
       const fetched = data.sources.map((s) => s.fetched_at).filter(Boolean).sort()[0];
       const official = data.sources.filter((s) => s.kind === "miyoushe");
       const pending = official.reduce((n, s) => n + (s.report?.review?.length || 0), 0);
-      banner.textContent = `已读取 ${data.events.length} 项活动${official.length ? ` · 米游社官方公告，${pending} 篇待核对；仅覆盖扫描范围内可解析的公告` : ""} · 最近获取 ${fetched ? formatTime(fetched) : "—"} · 数据源每 ${Math.round(data.cache_seconds / 60)} 分钟按请求刷新。请以游戏内公告为准。`;
+      setText("source-banner", `已读取 ${data.events.length} 项活动${official.length ? ` · 米游社官方公告，${pending} 篇待核对；仅覆盖扫描范围内可解析的公告` : ""} · 最近获取 ${fetched ? formatTime(fetched) : "—"} · 数据源每 ${Math.round(data.cache_seconds / 60)} 分钟按请求刷新。请以游戏内公告为准。`);
     }
   } catch (error) {
     state.available = false;
@@ -556,21 +628,22 @@ async function load() {
     clearTimeout(continuationTimer);
     continuationAt = 0;
     state.loaded = true;
+    updateLoadProgress();
     $("source-banner").className = "notice error";
-    $("source-banner").textContent = `${error.name === "TimeoutError" ? "读取超时，请稍后重试。" : error.message} 页面已有数据仅供参考，导出、订阅与写入已暂停。`;
+    setText("source-banner", `${error.name === "TimeoutError" ? "读取超时，请稍后重试。" : error.message} 页面已有数据仅供参考，导出、订阅与写入已暂停。`);
     $("retry-load").hidden = false;
   } finally {
     state.loading = false;
-    $("load-feedback").hidden = true;
+    updateLoadProgress();
     $("refresh").disabled = false;
-    $("refresh").textContent = "重新读取";
+    $("refresh").setAttribute("aria-busy", "false");
     $("events").setAttribute("aria-busy", "false");
     render();
   }
 }
 function savePreferences() {
   // Keep the legacy storage key so a display-name change preserves selections.
-  try { localStorage.setItem("youqi-preferences", JSON.stringify({ version: 2, games: [...state.games], types: [...state.types], scopes: [...state.scopes], mode: $("calendar-mode").value, reminder: $("reminder").value, sort: $("event-sort").value })); } catch { /* Private browsing may disable storage. */ }
+  try { localStorage.setItem("youqi-preferences", JSON.stringify({ version: 2, games: [...state.games], types: [...state.types], scopes: [...state.scopes], mode: $("calendar-mode").value, reminder: $("reminder").value, title: $("event-title").value, sort: $("event-sort").value })); } catch { /* Private browsing may disable storage. */ }
 }
 function restorePreferences() {
   try {
@@ -588,6 +661,7 @@ function restorePreferences() {
     if (Array.isArray(saved.scopes)) state.scopes = new Set(saved.scopes.filter((s) => Object.hasOwn(SCOPE_NAMES, s)));
     if (["full", "start", "end"].includes(saved.mode)) $("calendar-mode").value = saved.mode;
     if (["0", "15", "60", "1440"].includes(saved.reminder)) $("reminder").value = saved.reminder;
+    if (typeof saved.title === "string" && saved.title.length <= 120) $("event-title").value = saved.title;
     if (["start", "end"].includes(saved.sort)) $("event-sort").value = saved.sort;
   } catch { /* Corrupt preferences should not break the tool. */ }
 }
@@ -599,6 +673,9 @@ $("today-month").textContent = `${year} / ${String(month).padStart(2, "0")}`;
 $("today-number").textContent = String(day).padStart(2, "0");
 $("today-weekday").textContent = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" }).format(new Date());
 restorePreferences();
+for (const [id, values] of [["edit-event-category", TYPE_NAMES], ["edit-event-scope", SCOPE_NAMES]]) {
+  for (const [value, label] of Object.entries(values)) $(id).append(new Option(label, value));
+}
 const initialGames = Object.entries(GAME_NAMES).map(([id, name]) => ({ id, name, count: 0 }));
 renderGames(initialGames);
 renderLegend(initialGames);
@@ -617,7 +694,7 @@ $("current-month").addEventListener("click", () => {
 $("refresh").addEventListener("click", load);
 $("retry-load").addEventListener("click", load);
 for (const id of ["search", "date-from", "date-to"]) $(id).addEventListener("input", render);
-for (const id of ["calendar-mode", "reminder"]) $(id).addEventListener("change", () => { render(); savePreferences(); });
+for (const id of ["calendar-mode", "reminder", "event-title"]) $(id).addEventListener("change", () => { render(); savePreferences(); });
 $("clear-filters").addEventListener("click", () => { for (const id of ["search", "date-from", "date-to"]) $(id).value = ""; render(); });
 $("reset-all").addEventListener("click", resetFilters);
 for (const [id, scopes] of [["scope-all", Object.keys(SCOPE_NAMES)], ["scope-in-game", ["in_game"]], ["scope-social", ["social"]], ["select-scopes", Object.keys(SCOPE_NAMES)]]) {
@@ -632,6 +709,16 @@ for (const [id, days] of [["date-today", 0], ["date-week", 6]]) $(id).addEventLi
 });
 for (const button of $("status-options").querySelectorAll("button")) button.addEventListener("click", () => { state.status = button.dataset.status; render(); });
 $("event-sort").addEventListener("change", () => { renderEvents(); savePreferences(); });
+$("edit-event-cancel").addEventListener("click", () => $("edit-event-dialog").close());
+$("edit-event-dialog").addEventListener("close", () => {
+  if (correctionReturnFocus?.isConnected) correctionReturnFocus.focus({ preventScroll: true });
+  correctionReturnFocus = null;
+});
+$("edit-event-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const item = state.events.find((entry) => entry.uid === $("edit-event-uid").value);
+  if (item) saveCorrection(item);
+});
 for (const id of ["download", "subscribe", "run-shortcut"]) $(id).addEventListener("click", (event) => {
   if ($(id).getAttribute("aria-disabled") === "true") { event.preventDefault(); $("action-feedback").textContent = "请先获取有效数据，并至少选择一个游戏、一种参与场景和一种活动类型。"; }
   else if (id === "run-shortcut" && state.demo && !window.confirm("当前是虚构示例。请仅在快捷指令中绑定测试日历，不要写入正式游戏日历。继续打开快捷指令？")) event.preventDefault();

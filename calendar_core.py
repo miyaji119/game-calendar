@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import string
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -114,13 +116,25 @@ class Event:
     scope: str = "unknown"  # Participation venue, not where the announcement was published.
 
     def start_at(self) -> datetime:
-        return parse_time(self.start)
+        return _cached_event_time(self.start)
 
     def end_at(self) -> datetime:
-        return parse_time(self.end)
+        return _cached_event_time(self.end)
 
     def content(self) -> tuple:
         return tuple(v for k, v in asdict(self).items() if k not in ("modified", "sequence"))
+
+
+@lru_cache(maxsize=8192)
+def _cached_event_time(value: str) -> datetime:
+    """Parse canonical event timestamps once per process.
+
+    Filtering, ICS export, and shortcut generation may inspect the same event
+    several times during one request or across refreshes. Event timestamps are
+    immutable strings, so bounded memoization avoids repeated date parsing
+    without changing Event's frozen/public shape.
+    """
+    return parse_time(value)
 
 
 def normalize_event(record: Any, source: dict, now: datetime | None = None) -> Event:
@@ -220,11 +234,35 @@ def utc_stamp(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
-def make_calendar(events: list[Event], name: str = DEFAULT_CALENDAR_NAME, mode: str = "full", reminder: int = 0) -> bytes:
+def validate_title_template(value: str | None) -> str | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > 120 or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise DataError("title 最多 120 个字符，不能包含控制字符")
+    try:
+        for _, field, format_spec, conversion in string.Formatter().parse(value):
+            if field is not None and (field not in {"title", "game", "game_name"} or format_spec or conversion):
+                raise DataError("title 只支持 {title}、{game}、{game_name} 占位符")
+        return value
+    except (ValueError, KeyError) as exc:
+        raise DataError("title 模板格式无效") from exc
+
+
+def event_display_title(event: Event, mode: str = "full", title: str | None = None, include_game: bool = False) -> str:
+    template = validate_title_template(title)
+    if template is None:
+        value = f"[{event.game_name}] {event.title}" if include_game else event.title
+    else:
+        value = template.format(title=event.title, game=event.game, game_name=event.game_name)
+    return value + (" · 开始" if mode == "start" else " · 截止" if mode == "end" else "")
+
+
+def make_calendar(events: list[Event], name: str = DEFAULT_CALENDAR_NAME, mode: str = "full", reminder: int = 0, title: str | None = None) -> bytes:
     if mode not in ("full", "start", "end"):
         raise DataError("mode 必须是 full、start 或 end")
     if reminder not in (0, 15, 60, 1440):
         raise DataError("reminder 支持 0、15、60、1440 分钟")
+    validate_title_template(title)
     lines = [
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Game Calendar//ZH-CN",
         "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{escape_text(name)}",
@@ -232,7 +270,7 @@ def make_calendar(events: list[Event], name: str = DEFAULT_CALENDAR_NAME, mode: 
         "X-PUBLISHED-TTL:PT1H",
     ]
     for event in sorted(events, key=lambda e: (e.start, e.uid)):
-        summary = f"[{event.game_name}] {event.title}"
+        summary = event_display_title(event, mode, title, include_game=True)
         suffix = "" if mode == "full" else f"-{mode}"
         lines += ["BEGIN:VEVENT", f"UID:{event.uid.split('@')[0]}{suffix}@game-calendar.local",
                   f"DTSTAMP:{utc_stamp(parse_time(event.modified))}",
@@ -242,7 +280,6 @@ def make_calendar(events: list[Event], name: str = DEFAULT_CALENDAR_NAME, mode: 
         elif mode == "full":
             lines += [f"DTSTART:{utc_stamp(event.start_at())}", f"DTEND:{utc_stamp(event.end_at())}"]
         else:
-            summary += " · 开始" if mode == "start" else " · 截止"
             if event.all_day:
                 day = date.fromisoformat(event.start if mode == "start" else event.end)
                 if mode == "end":

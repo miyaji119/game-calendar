@@ -27,7 +27,7 @@ ids=活动UID,...
 status=all|ongoing|upcoming|ended
 ```
 
-ICS 另支持 `mode=full|start|end` 和 `reminder=0|15|60|1440`。日期按北京时间取交集，`to` 包含当天；状态由服务器当前时间判断。未传游戏、类型或场景表示全部，传不存在的值匹配零条。
+ICS 另支持 `mode=full|start|end`、`reminder=0|15|60|1440` 和可选 `title`。`title` 是导入活动标题模板，最多 120 个字符，可用 `{title}`、`{game}`、`{game_name}`；不传则保持默认标题。日期按北京时间取交集，`to` 包含当天；状态由服务器当前时间判断。未传游戏、类型或场景表示全部，传不存在的值匹配零条。
 
 网页生成的持续订阅和快捷指令地址会去掉关键词、日期和状态，避免日历随着某次浏览条件失效。一次性下载保留这些临时筛选。
 
@@ -44,7 +44,9 @@ ICS 另支持 `mode=full|start|end` 和 `reminder=0|15|60|1440`。日期按北�
 }
 ```
 
-每项包含 `id`、`game`、`scope`、`category`、`title`、`start`、`end`、`all_day`、`marker`、`revision_marker` 和 `notes`。`calendar_name` 只是提示，不能代替快捷指令中的日历对象选择。源未就绪或过期时返回 503；`reminder` 只接受 0。
+每项包含 `id`、`game`、`scope`、`category`、`title`、`start`、`end`、`all_day`、`marker`、`revision_marker` 和 `notes`。`title` 查询参数也会作用于快捷指令活动标题；它不会改变 `id` 或 `marker`，但会更新 `revision_marker`。`calendar_name` 只是提示，不能代替快捷指令中的日历对象选择。源未就绪或过期时返回 503；`reminder` 只接受 0。
+
+快捷指令 feed 不会返回结束时间已经过去的活动，因此不会把过期活动新写入已有日历；历史活动仍可在网页查看或通过 ICS 手动导出。活动结束时间按排他 `end` 判断。
 
 ## 就绪和安全
 

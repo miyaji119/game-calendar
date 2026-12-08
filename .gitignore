@@ -6,5 +6,3 @@ cache/
 data/events.json
 .test-deps/
 tests/
-design-docs/
-.DS_Store

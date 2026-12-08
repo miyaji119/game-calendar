@@ -19,21 +19,65 @@
     <p id="lifecycle-note" class="small-note" role="status" hidden></p>
 
     <section class="shortcut-quickstart" aria-labelledby="quickstart-title">
-      <p class="eyebrow">先跑通一条，再做去重</p>
-      <h2 id="quickstart-title">最小可操作版本</h2>
-      <p>如果你第一次配置快捷指令，不要一开始就做六个分支。先只选原神和一个测试日历，用下面 7 个动作确认网络、日期和写入权限都正常；这条测试流程每运行一次都会新增一条，验证完请删除测试日程，再继续完整版。</p>
+      <p class="eyebrow">先选最简单的方式</p>
+      <h2 id="quickstart-title">你不一定需要快捷指令</h2>
       <ol class="action-list">
-        <li><strong>URL</strong>：粘贴主页复制的“快捷指令数据地址”。</li>
-        <li><strong>获取 URL 内容</strong>：URL 选择上一步的蓝色“URL”魔法变量，方法保持 GET。</li>
-        <li><strong>从输入中获取词典</strong>：输入选择上一步结果，保存为 <code>响应</code>。</li>
-        <li><strong>获取词典值</strong>：词典选择 <code>响应</code>，键填 <code>events</code>。</li>
-        <li><strong>重复每一项</strong>：重复对象选择上一步的 <code>events</code> 数组。</li>
-        <li>重复体内添加 <strong>添加新日程</strong>：标题从“重复项目”获取 <code>title</code>，开始 / 结束分别获取 <code>start</code> / <code>end</code>，日历手动选择测试日历，关闭“显示编写表单”。</li>
-        <li>点运行并允许网络、日历权限。成功后在日历中检查标题、时间和所属日历；失败时先看快捷指令显示的错误，不要把活动数组改成空数组。</li>
+        <li><strong>只想看到活动：</strong>回到活动日历主页，点“订阅到 Apple 日历”。这是最简单的方式，但会新建一个只读日历。</li>
+        <li><strong>必须写入你已有的游戏日历：</strong>继续看下面的快捷指令步骤。它需要在 iPhone 上手动配置一次。</li>
       </ol>
-      <p class="small-note">动作名称可能因 iOS 版本显示为“从 URL 获取内容”“添加新事件”。搜索关键词分别是：<strong>URL、获取、词典、重复、日历</strong>。蓝色变量要从动作上方点选，不要手打变量名。</p>
+      <div class="notice info"><strong>新手建议：</strong>先在主页只勾选一个游戏（例如原神），再配置一条快捷指令。跑通后，再复制这条快捷指令给其他游戏；不要一开始就做六个游戏分支。</div>
     </section>
 
+    <section class="shortcut-recipe" aria-labelledby="recipe-title">
+      <p class="eyebrow">新手照着点</p>
+      <h2 id="recipe-title">只配置一个游戏：8 个动作</h2>
+      <p>以下示例把“原神”写入一个测试日历。先在主页只选择原神，然后复制“快捷指令数据地址”。动作名称可能略有不同：<code>获取 URL 内容</code> 也可能叫“从 URL 获取内容”，<code>添加新日程</code>也可能叫“添加新事件”。</p>
+      <ol class="recipe-list">
+        <li>打开 iPhone 的<strong>快捷指令</strong> → 点右上角 <strong>+</strong> → 新建快捷指令，名称填：<strong>活动手账写入已有日历</strong>。</li>
+        <li>搜索并添加动作<strong>URL</strong>，把主页复制的“快捷指令数据地址”粘贴进去。</li>
+        <li>搜索并添加<strong>获取 URL 内容</strong>。URL 参数点蓝色的“URL”变量，方法保持 <strong>GET</strong>。</li>
+        <li>搜索并添加<strong>从输入中获取词典</strong>。输入选择上一步的结果。</li>
+        <li>搜索并添加<strong>获取词典值</strong>：词典选择上一步结果，键填写 <code>events</code>。</li>
+        <li>搜索并添加<strong>重复每一项</strong>：重复对象选择上一步得到的 <code>events</code>。</li>
+        <li>把<strong>添加新日程</strong>放进“重复”里面：标题、开始、结束先分别从“重复项目”里选择 <code>title</code>、<code>start</code>、<code>end</code>；日历选择你的<strong>测试日历</strong>，关闭“显示编写表单”。</li>
+        <li>点底部的<strong>运行</strong>，允许网络访问和日历完整访问。回到日历，确认活动出现在正确的测试日历中。</li>
+      </ol>
+      <div class="notice warning"><strong>这只是第一次测试：</strong>上面的 8 步每运行一次都会新增活动，可能产生重复。确认时间和日历都正确后，再打开下面的“防止重复”步骤。</div>
+      <p class="small-note"><strong>最容易出错的地方：</strong>蓝色变量必须点选上一步的结果，不要手动输入“活动.title”；“添加新日程”的日历必须从选择器中选真实日历，不能只输入日历名称。</p>
+    </section>
+
+    <details class="shortcut-advanced">
+      <summary>想看完整动作树？（新手可以跳过）</summary>
+      <section class="shortcut-recipe" aria-labelledby="advanced-recipe-title">
+      <p class="eyebrow">高级配置</p>
+      <h2 id="advanced-recipe-title">先搭主干，再复制分支</h2>
+      <p>最小版本跑通后，不要从头重做。保留前 5 个动作，把第 6 个“重复每一项”扩展成下面这棵树；每个蓝色字段都用“获取词典值”的结果，不要直接输入文字。</p>
+      <ol class="recipe-list">
+        <li><strong>数据入口</strong><br><code>快捷指令输入</code> → <code>数据地址</code> → <strong>获取 URL 内容</strong>（GET）→ <strong>从输入中获取词典</strong>（保存为 <code>响应</code>）。</li>
+        <li><strong>安全检查</strong><br>获取 <code>响应</code> 的 <code>ok</code> 和 <code>schema_version</code>；如果不是 <code>true</code> / <code>1</code>，就“显示提醒”并“停止此快捷指令”。</li>
+        <li><strong>取得活动数组</strong><br>获取词典值：词典 <code>响应</code>，键 <code>events</code> → <strong>重复每一项</strong>；重复项目在下文统一叫 <code>活动</code>。</li>
+        <li><strong>分流</strong><br>获取词典值：词典 <code>活动</code>，键 <code>game</code> → 依次判断 <code>genshin / hsr / zzz / hi3 / tot / xbyd</code>；每个分支都复制同一套“查找 → 判断数量 → 添加或编辑”动作，只替换目标日历。</li>
+        <li><strong>字段</strong><br>在分支内分别获取 <code>title</code>、<code>start</code>、<code>end</code>、<code>all_day</code>、<code>notes</code>、<code>marker</code>、<code>revision_marker</code>；标题、日期和备注都点选蓝色魔法变量。</li>
+        <li><strong>结束处理</strong><br>六个分支都放在同一个“重复每一项”里；否则分支只显示“未配置该游戏，已跳过”，不能添加到默认日历。</li>
+      </ol>
+      <div class="recipe-tree"><strong>动作树应长这样：</strong><pre><code>如果（快捷指令输入有任何值）
+  是：设置变量 数据地址 = 快捷指令输入
+  否：URL（粘贴地址）→ 设置变量 数据地址
+获取 URL 内容（数据地址，GET）
+从输入中获取词典 → 响应
+校验 ok / schema_version
+获取词典值（响应，events）→ 重复每一项（活动）
+  获取词典值（活动，game）→ 六个游戏分支
+    查找日历日程 → 匹配列表
+    0 条：添加新日程
+    1 条：比较版本标记 → 跳过或编辑
+    多条：显示冲突并停止</code></pre></div>
+      <p class="small-note"><strong>注意：</strong>“获取词典值”的输入必须是上一步的蓝色变量；如果动作显示“重复项目”而不是“活动”，直接点选它后再重命名变量，不要手动输入 <code>活动.title</code> 这种字符串。</p>
+      </section>
+    </details>
+
+    <details class="shortcut-advanced">
+      <summary>已经跑通单个游戏？展开：六个游戏分流、去重和自动运行</summary>
     <h2>01 / 先选真实日历，不只是填名字</h2>
     <p>新建快捷指令，名称设为 <strong>活动手账写入已有日历</strong>。在后面的六个分支中，点击“添加新日程”操作的“日历”参数，<strong>从系统选择器选中已有日历</strong>，不要使用“每次询问”、默认日历或文本名称代替日历对象。</p>
     <p><strong>已配置旧版？直接将原快捷指令重命名为“活动手账写入已有日历”，不要另建一份。</strong>保留原操作、日历映射和备注里的去重标记；个人自动化中确认仍运行这同一个快捷指令。项目改名不会重置筛选、修改已有日历或产生新的活动标识，数据地址不变。</p>
@@ -68,7 +112,7 @@
     <p><strong>同一分支的“查找日历日程”和“添加新日程”必须选择同一个日历。</strong>未匹配的游戏跳过并提示，不得回退到默认日历。新增自定义游戏时需要增加分支。<code>calendar_name</code> 只是名称提示，不会自动选日历。</p>
 
     <h2>04 / 去重并写入（每个分支相同）</h2>
-    <details open>
+     <details>
       <summary>找已有条目：按备注里的稳定标记，不按标题</summary>
       <ol>
         <li>读取 <code>活动.marker</code>、<code>活动.revision_marker</code>，分别保存为 <code>标记</code>、<code>版本标记</code>。</li>
@@ -78,7 +122,7 @@
       </ol>
       <p>完整标记含数据源派生 UID、游戏和呈现方式；即使标题或时间变化仍保持稳定。旧 .ics 或手工日程没有标记，不会被接管，但可能与新条目并存；迁移前请先核对重复。</p>
     </details>
-    <details open>
+     <details>
       <summary>没有匹配：添加到这个游戏的已有日历</summary>
       <p>先用两个“日期”操作，将模式设为“指定日期”，分别用 <code>活动.start</code>、<code>活动.end</code> 作为输入，保存为 <code>开始</code>、<code>结束</code>。精确时间含 UTC 时区；全天值是不带时区的本地 00:00，不要擅自追加 UTC。</p>
       <p>“添加新日程”的字段：标题 = <code>活动.title</code>；开始 = <code>开始</code>；结束 = <code>结束</code>；日历 = 本分支选定的已有日历；备注 = <code>活动.notes</code>；关闭“显示编写表单”，避免每条都需确认。</p>
@@ -99,6 +143,7 @@
       <p>先运行两次同一条测试活动，确认第二次不新增；修改数据标题 / 时间并等缓存刷新，再确认原条目更新；测试六个游戏各落入正确日历，以及全天跨度。正式使用前将所有添加 / 查找操作从测试日历改到对应的正式日历。</p>
     <p>完成后，iPhone Safari 在活动手账主页点“写入已有游戏日历”，会运行这个已配置的快捷指令。还可以在“快捷指令 → 自动化”创建“每天某个时间 → 运行快捷指令”，选择“立即运行”（若版本支持）。请先交互运行完成权限授权，定时运行用快捷指令保存的数据地址，网页改筛选不会自动更新已保存地址。</p>
     <p>自动化由 iPhone 执行，不是服务器定时任务。电脑停机、网络不可达、权限被撤销或 iOS 后台限制时可能失败。不要同时启动多次，查找与添加不是原子操作，并发可能产生重复。默认关闭最后一个网页会停服；定时自动化请在启动命令加 <code>--keep-running</code>。需要长期稳定更新，请使用可持续访问的 HTTPS 服务。</p>
+    </details>
     <a class="setup-link" href="/">← 返回活动手账，复制数据地址</a>
   </main>
 </body>

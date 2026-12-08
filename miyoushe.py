@@ -19,9 +19,10 @@ from urllib.request import Request, urlopen
 
 from calendar_core import CHINA, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, parse_time
 from akasha import live_sources as akasha_sources
+from fandom import live_sources as fandom_sources
 from social import live_sources as social_sources
 
-GAMES = {"genshin": (2, "ys"), "hsr": (6, "sr"), "zzz": (8, "zzz"), "hi3": (1, "bh3"), "tot": (4, "wd")}
+GAMES = {"genshin": (2, "ys"), "hsr": (6, "sr"), "zzz": (8, "zzz"), "hi3": (1, "bh3"), "tot": (4, "wd"), "xbyd": (10, "planet")}
 NEWS_URL = "https://bbs-api-static.miyoushe.com/painter/wapi/getNewsList"
 POST_URL = "https://bbs-api.miyoushe.com/post/wapi/getPostFull"
 MAX_BYTES = 5 * 1024 * 1024
@@ -36,17 +37,17 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GameCalendar/1.0)", "Accept":
 def live_config() -> dict:
     official = [
         {"id": f"miyoushe-{game}", "name": f"米游社 · {GAME_NAMES[game]}", "provider": "miyoushe", "game": game,
-          "page_size": 10, "max_pages": 3} for game in GAMES
+          "page_size": 15, "max_pages": 2} for game in GAMES
     ]
     # Akasha is a fast fallback for the three games it covers. Official
     # MiYouShe snapshots always win once they are ready.
     return {"calendar_name": f"{PROJECT_NAME} · 米游社", "cache_seconds": 3600, "public_base_url": "",
-            "sources": official + akasha_sources() + social_sources()}
+             "sources": official + akasha_sources() + fandom_sources() + social_sources()}
 
 
 def validate_source(source: dict):
     if source.get("game") not in GAMES:
-        raise DataError("米游社 game 须为 genshin / hsr / zzz / hi3 / tot")
+        raise DataError("米游社 game 须为 genshin / hsr / zzz / hi3 / tot / xbyd")
     for key, default, maximum in (("page_size", 10, 20), ("max_pages", 1, 5)):
         value = source.get(key, default)
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
@@ -115,8 +116,33 @@ CLOCK = r"(?P<{p}hour>\d{{1,2}}):(?P<{p}minute>\d{{2}})(?::(?P<{p}second>\d{{2}}
 LEFT = DATE.format(p="a") + r"(?:[ \n]*" + CLOCK.format(p="a") + r")?"
 RIGHT = r"(?:" + DATE.format(p="b") + r"(?:[ \n]*" + CLOCK.format(p="b") + r")?|" + CLOCK.format(p="c") + r")"
 RANGE = re.compile(r"(?<![\d/])" + LEFT + r"\s*(?:~|～|至|到|—|–|－|-)\s*" + RIGHT + r"(?![\d:])")
+# Some XBYD notices anchor the start to the launch date but do not disclose
+# the exact launch time. Keep this conservative: publish date precision only.
+OPEN_RANGE = re.compile(
+    r"(?<![\d/])" + DATE.format(p="o") + r"\s*公测开服后\s*(?:~|～|至|到|—|–|－|-)\s*"
+    + DATE.format(p="p") + r"(?:[ \n]*" + CLOCK.format(p="p") + r")?(?![\d:])"
+)
 EXCLUDE = re.compile(r"封禁|已知问题|问题.*反馈|优化.*说明|意见反馈|适配说明|修复说明|问卷|获奖|开奖|中奖|名单|攻略|预下载")
 INCLUDE = re.compile(r"活动|祈愿|神铸赋形|跃迁|频段|调频|补给|女神之影|思绪|复刻|返场|限时|登录|签到|凭证|维护|版本更新|更新公告|征集|创作|投稿|抽奖|转发|直播|前瞻|赛事")
+BANNER_BODY = re.compile(
+    r"角色(?:活动)?祈愿|武器(?:活动)?祈愿|集录祈愿|祈愿.*概率UP|"
+    r"角色活动跃迁|光锥活动跃迁|独家频段|音擎调频|独家调频|"
+    r"扩充补给|精准补给|女神之影|(?:SSR|MR)思绪",
+    re.IGNORECASE,
+)
+BANNER_TITLE = re.compile(
+    r"祈愿|神铸赋形|跃迁|(?:代理人|音擎|独家)调频|独家频段|补给|女神之影|SSR.*思绪|SSR【",
+    re.IGNORECASE,
+)
+LOGIN_BODY = re.compile(r"累计登录|连续登录|每日登录|七日登录|登录[一二三四五六七八九十0-9]+天|签到|打卡")
+CHALLENGE_BODY = re.compile(
+    r"挑战|关卡|副本|实战模拟|双倍掉落|秘境|击败敌人|通关|完成战斗|战斗积分|区域巡防|"
+    r"Bingo|翻牌|棋盘|经营|制作甜品|养成计划|试炼"
+)
+CONTEST_BODY = re.compile(r"征集|创作|投稿|赛事|参赛|作品提交")
+GIVEAWAY_BODY = re.compile(r"抽奖|转发有礼|转发抽奖|抽取幸运|评论区留言")
+LIVESTREAM_BODY = re.compile(r"直播|前瞻|观看直播|直播间")
+VERSION_BODY = re.compile(r"停服更新|维护通知|更新说明|客户端更新|问题修复")
 
 
 def candidate(title: str) -> bool:
@@ -125,36 +151,55 @@ def candidate(title: str) -> bool:
 
 def classify_article(title: str, text: str) -> tuple[str, str]:
     """Participation evidence, not the announcement host or incidental footer links."""
-    if re.search(r"直播|前瞻", title):
+    # Category evidence may come from the article body, but only from strong
+    # activity terms. Do not classify an article merely because a reward or a
+    # footer happens to mention another activity type.
+    category_text = f"{title}\n{text[:5000]}"
+    if re.search(r"直播|前瞻", title) or LIVESTREAM_BODY.search(category_text):
         category = "livestream"
-    elif re.search(r"征集|创作|投稿|赛事", title):
+    elif re.search(r"征集|创作|投稿|赛事", title) or CONTEST_BODY.search(category_text):
         category = "contest"
-    elif re.search(r"抽奖|转发有礼", title):
+    elif re.search(r"抽奖|转发有礼", title) or GIVEAWAY_BODY.search(category_text):
         category = "giveaway"
-    elif re.search(r"维护|版本更新|更新公告", title):
+    elif re.search(r"维护|版本更新|更新公告", title) or VERSION_BODY.search(category_text):
         category = "version"
-    elif re.search(r"祈愿|神铸赋形|跃迁|频段|调频|补给|女神之影|SSR.*思绪|SSR【", title):
+    elif BANNER_TITLE.search(title):
         category = "banner"
-    elif re.search(r"登录|签到|打卡", title):
+    elif BANNER_BODY.search(text):
+        # Some official posts use a generic title but put the exact banner
+        # name in the body. Match only distinctive banner fields, not generic
+        # mentions of wishes or banner rewards.
+        category = "banner"
+    elif re.search(r"登录|签到|打卡", title) or LOGIN_BODY.search(category_text):
         category = "login"
-    elif re.search(r"挑战|关卡|副本|实战模拟|双倍掉落", title):
+    elif re.search(r"挑战|关卡|副本|实战模拟|双倍掉落", title) or CHALLENGE_BODY.search(category_text):
         category = "challenge"
     else:
         category = "event"
 
     segments = [title]
     # Inspect only participation sections; avoid generic account/announcement URLs.
-    for section in re.finditer(r"(?:参与方式|参与流程|参与规则|活动玩法|活动详情|活动说明)\s*[:：]?", text):
+    for section in re.finditer(r"(?:参与方式|参与流程|参与规则|参与条件|活动玩法|活动详情|活动说明)\s*[:：]?", text):
         body = text[section.end():section.end() + 500]
         body = re.split(r"活动奖励|奖励说明|注意事项|官方账号|相关链接|活动时间", body, maxsplit=1)[0]
         segments.extend(body.splitlines())
     evidence = set()
     platform = r"微博|米游社|社区|哔哩哔哩|B站|抖音|小红书|微信公众号|社交媒体"
+    # A number of official announcements put the actual venue in an
+    # unlabelled one-line tip (for example “快前往游戏内…”). Inspect those
+    # lines for in-game evidence only; platform evidence remains restricted to
+    # participation sections so footer links cannot change the scope.
     for segment in segments:
         # Conservatively ignore negated instructions, rather than invert meaning.
         if re.search(r"无需|无须|不需要|不要求|不必|请勿|禁止|不要", segment):
             continue
-        if re.search(r"游戏内|游戏中|关卡|副本|实战模拟|位面饰品|作战凭证", segment):
+        if re.search(
+                r"游戏内|游戏中|进入游戏|登录游戏|前往游戏|活动中心|活动界面|活动功能|活动面板|"
+                r"解锁「活动」功能|商城(?:页面|内|中|[-—])|开放等级|参与等级|冒险等阶|绳网等级|"
+                r"开拓等级|活动任务|纪行|关卡|副本|实战模拟|位面饰品|作战凭证|挑战|"
+                r"完成主线|进入漫画世界|常时传略|菲林指南|"
+                r"前往(?:「(?:[^」]*(?:活动|商城|启示|星海唤舟)[^」]*)」|(?:活动|商城|启示|星海唤舟))|"
+                r"解锁「(?:[^」]*(?:活动|商城|启示|星海唤舟)[^」]*)」后参与", segment):
             evidence.add("in_game")
         if re.search(r"网页活动|H5活动|活动网页|活动页面|网页中|网页签到", segment, re.I):
             evidence.add("web")
@@ -163,6 +208,18 @@ def classify_article(title: str, text: str) -> tuple[str, str]:
         if re.search(platform, segment, re.I) and (
                 re.search(r"转发|评论|投稿|发布|关注|抽奖|征集|签到|观看|直播|社区活动|微博活动", segment)):
             evidence.add("social")
+    # Inspect unlabelled lines for in-game venue evidence only. Do not apply
+    # the social/web/platform rules here: announcement footers often contain
+    # account links that are not participation instructions.
+    for segment in text.splitlines():
+        if re.search(r"无需|无须|不需要|不要求|不必|请勿|禁止|不要", segment):
+            continue
+        if re.search(
+                r"游戏内|游戏中|进入游戏|登录游戏|前往游戏|活动中心|活动界面|活动功能|活动面板|"
+                r"解锁「活动」功能|关卡|副本|实战模拟|位面饰品|作战凭证|"
+                r"前往(?:「(?:[^」]*(?:活动|商城|启示|星海唤舟)[^」]*)」|(?:活动|商城|启示|星海唤舟))",
+                segment):
+            evidence.add("in_game")
     # Banner/maintenance mechanics imply an in-game venue only if no conflicting
     # explicit venue exists. Merely being published on MiYouShe implies nothing.
     if not evidence and category in ("banner", "version"):
@@ -185,7 +242,31 @@ def extract_interval(text: str, published: datetime) -> tuple[dict | None, str]:
         return None, "公告含服务器 / 非国服时区，需核对"
     intervals = {}
     invalid = False
-    for match in RANGE.finditer(text):
+    matches = [(match, True) for match in OPEN_RANGE.finditer(text)]
+    matches.extend((match, False) for match in RANGE.finditer(text))
+    for match, launch_date_only in matches:
+        if launch_date_only:
+            try:
+                values = match.groupdict()
+                year = published.astimezone(CHINA).year
+                start = _date(match, "o", year, False)
+                if values["oyear"] is None:
+                    candidates = [start.replace(year=y) for y in (year - 1, year, year + 1)]
+                    start = min(candidates, key=lambda d: abs((d - published).total_seconds()))
+                    if abs((start - published).days) > 185:
+                        raise ValueError()
+                end = _date(match, "p", start.year, False)
+                if values["pyear"] is None and end < start and int(values["pmonth"]) < start.month:
+                    end = end.replace(year=end.year + 1)
+                if end < start or end - start > timedelta(days=370):
+                    raise ValueError()
+                end += timedelta(days=1)
+                key = (start.isoformat(), end.isoformat(), False)
+                intervals.setdefault(key, {"start": start.date().isoformat(), "end": end.date().isoformat(),
+                                           "allDay": True, "evidence": match.group(0)})
+            except (ValueError, OverflowError):
+                invalid = True
+            continue
         values = match.groupdict()
         a_timed, b_timed = values["ahour"] is not None, values["bhour"] is not None or values["chour"] is not None
         if a_timed != b_timed:
