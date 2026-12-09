@@ -720,7 +720,12 @@ $("edit-event-form").addEventListener("submit", (event) => {
   if (item) saveCorrection(item);
 });
 for (const id of ["download", "subscribe", "run-shortcut"]) $(id).addEventListener("click", (event) => {
-  if ($(id).getAttribute("aria-disabled") === "true") { event.preventDefault(); $("action-feedback").textContent = "请先获取有效数据，并至少选择一个游戏、一种参与场景和一种活动类型。"; }
+  if ($(id).getAttribute("aria-disabled") === "true") {
+    event.preventDefault();
+    $("action-feedback").textContent = id === "run-shortcut" && state.loaded && !state.fresh
+      ? "官方数据仍在刷新或已过期，请先点击“重新读取”；为避免写入过期活动，快捷指令暂未启动。"
+      : "请先获取有效数据，并至少选择一个游戏、一种参与场景和一种活动类型。";
+  }
   else if (id === "run-shortcut" && state.demo && !window.confirm("当前是虚构示例。请仅在快捷指令中绑定测试日历，不要写入正式游戏日历。继续打开快捷指令？")) event.preventDefault();
   else if (state.demo) $("action-feedback").textContent = "这是虚构示例日历；接入真实数据后再用于活动提醒。";
 });
