@@ -11,7 +11,7 @@ const STATUS_NAMES = { all: "全部状态", ongoing: "进行中", upcoming: "即
 const state = { events: [], games: new Set(Object.keys(GAME_NAMES)), types: new Set(), typeInitialized: false,
   scopes: new Set(Object.keys(SCOPE_NAMES)),
   month: null, today: "", available: false, fresh: false, demo: false, publicBase: "", loaded: false, loading: true, limit: 50,
-  status: "all", calendarFocus: "", gameMeta: [], sources: [], readFailed: false };
+  status: "all", completion: "all", completed: new Set(), calendarFocus: "", gameMeta: [], sources: [], readFailed: false };
 let correctionReturnFocus = null;
 let continuationTimer, continuationAt = 0;
 const timeCache = new WeakMap();
@@ -78,6 +78,7 @@ function firstFilters() {
   const now = Date.now();
   return state.events.filter((event) => state.games.has(event.game) && state.types.has(event.category) && state.scopes.has(event.scope || "unknown") &&
     (state.status === "all" || eventStatus(event, now) === state.status) &&
+    (state.completion === "all" || (state.completion === "done") === state.completed.has(event.uid)) &&
     (!query || `${event.title} ${event.description} ${event.game_name}`.toLocaleLowerCase().includes(query)));
 }
 function dateError() {
@@ -307,6 +308,21 @@ function openCorrection(event) {
   $("edit-event-dialog").showModal();
   $("edit-event-name").focus();
 }
+function loadCompleted() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("youqi-completed"));
+    if (Array.isArray(saved)) state.completed = new Set(saved.filter((uid) => typeof uid === "string"));
+  } catch { /* Corrupt local completion data should not break the calendar. */ }
+}
+function saveCompleted() {
+  try { localStorage.setItem("youqi-completed", JSON.stringify([...state.completed])); } catch { /* Private browsing may disable storage. */ }
+}
+function toggleCompleted(event) {
+  if (state.completed.has(event.uid)) state.completed.delete(event.uid);
+  else state.completed.add(event.uid);
+  saveCompleted();
+  render();
+}
 function renderEvents() {
   const events = visibleEvents().sort((a, b) => ($("event-sort").value === "end" ? endAt(a) - endAt(b) : startAt(a) - startAt(b)) || a.uid.localeCompare(b.uid));
   $("event-count").textContent = String(events.length);
@@ -336,7 +352,8 @@ function renderEvents() {
   const now = Date.now();
   const fragment = document.createDocumentFragment();
   for (const event of events.slice(0, state.limit)) {
-    const article = node("article", `event ${gameClass(event.game)}`);
+    const completed = state.completed.has(event.uid);
+    const article = node("article", `event ${gameClass(event.game)}${completed ? " completed" : ""}`);
     const content = node("div", "event-content");
     const meta = node("div", "event-meta");
     const statusKey = eventStatus(event, now);
@@ -379,6 +396,12 @@ function renderEvents() {
     correction.addEventListener("click", () => openCorrection(event));
     correction.setAttribute("aria-label", `纠正 ${event.title} 的信息`);
     actions.append(correction);
+    const completion = node("button", "completion-button", completed ? "撤销完成" : "标记完成");
+    completion.type = "button";
+    completion.setAttribute("aria-pressed", String(completed));
+    completion.setAttribute("aria-label", `${completed ? "撤销" : "标记"} ${event.title}完成`);
+    completion.addEventListener("click", () => toggleCompleted(event));
+    actions.append(completion);
     article.append(node("div", "event-stripe"), content, actions);
     fragment.append(article);
   }
@@ -440,6 +463,7 @@ function renderFilterSummary() {
   $("selection-error").textContent = missing.length ? `尚未选择${missing.join("、")}。至少各选一项，才能预览和导入。` : "";
   $("selection-error").hidden = !missing.length;
   for (const button of $("status-options").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.status === state.status));
+  for (const button of $("completion-options").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.completion === state.completion));
   const today = chinaDay(Date.now()), weekEnd = chinaDay(dayAt(today) + 6 * 86400000);
   $("date-today").setAttribute("aria-pressed", String($("date-from").value === today && $("date-to").value === today));
   $("date-week").setAttribute("aria-pressed", String($("date-from").value === today && $("date-to").value === weekEnd));
@@ -456,6 +480,7 @@ function renderFilterSummary() {
   if ($("search").value.trim()) add(`搜索：${$("search").value.trim()}`, () => { $("search").value = ""; });
   if ($("date-from").value || $("date-to").value) add(`日期：${$("date-from").value || "不限"} — ${$("date-to").value || "不限"}`, () => { $("date-from").value = ""; $("date-to").value = ""; });
   if (state.status !== "all") add(STATUS_NAMES[state.status], () => { state.status = "all"; });
+  if (state.completion !== "all") add(state.completion === "done" ? "已完成" : "未完成", () => { state.completion = "all"; });
   $("active-filters").replaceChildren(...chips);
   $("active-filters").hidden = !chips.length;
 }
@@ -470,6 +495,7 @@ function resetFilters() {
   state.types = new Set([...Object.keys(TYPE_NAMES), ...state.events.map((event) => event.category)]);
   state.typeInitialized = true;
   state.status = "all";
+  state.completion = "all";
   for (const id of ["search", "date-from", "date-to"]) $(id).value = "";
   syncChoices(); render(); savePreferences();
 }
@@ -673,6 +699,7 @@ $("today-month").textContent = `${year} / ${String(month).padStart(2, "0")}`;
 $("today-number").textContent = String(day).padStart(2, "0");
 $("today-weekday").textContent = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" }).format(new Date());
 restorePreferences();
+loadCompleted();
 for (const [id, values] of [["edit-event-category", TYPE_NAMES], ["edit-event-scope", SCOPE_NAMES]]) {
   for (const [value, label] of Object.entries(values)) $(id).append(new Option(label, value));
 }
@@ -707,7 +734,8 @@ for (const [id, days] of [["date-today", 0], ["date-week", 6]]) $(id).addEventLi
   const [y, m] = today.split("-").map(Number);
   state.month = new Date(Date.UTC(y, m - 1, 1)); state.calendarFocus = today; render();
 });
-for (const button of $("status-options").querySelectorAll("button")) button.addEventListener("click", () => { state.status = button.dataset.status; render(); });
+  for (const button of $("status-options").querySelectorAll("button")) button.addEventListener("click", () => { state.status = button.dataset.status; render(); });
+  for (const button of $("completion-options").querySelectorAll("button")) button.addEventListener("click", () => { state.completion = button.dataset.completion; render(); });
 $("event-sort").addEventListener("change", () => { renderEvents(); savePreferences(); });
 $("edit-event-cancel").addEventListener("click", () => $("edit-event-dialog").close());
 $("edit-event-dialog").addEventListener("close", () => {
