@@ -13,7 +13,8 @@ from datetime import date, timedelta
 from calendar_core import DataError, Event, GAME_NAMES, SCOPE_NAMES, TYPE_NAMES, UTC, event_display_title
 
 
-def shortcut_payload(events: list[Event], mode: str = "full", demo: bool = False, title: str | None = None) -> dict:
+def shortcut_payload(events: list[Event], mode: str = "full", demo: bool = False, title: str | None = None,
+                     calendar_name: str | None = None) -> dict:
     if mode not in ("full", "start", "end"):
         raise DataError("mode 必须是 full、start 或 end")
     rows = []
@@ -49,7 +50,8 @@ def shortcut_payload(events: list[Event], mode: str = "full", demo: bool = False
         revision = hashlib.sha256(json.dumps(content, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
         revision_marker = f"[youqi-revision:{revision}]"
         rows.append({
-            "id": identity, "game": event.game, "calendar_name": GAME_NAMES.get(event.game, event.game_name),
+            "id": identity, "game": event.game,
+            "calendar_name": calendar_name or GAME_NAMES.get(event.game, event.game_name),
             "scope": event.scope, "category": event.category,
             "title": display_title, "start": start_value, "end": end_value, "all_day": event.all_day,
             "end_date_inclusive": last_day, "marker": marker, "revision_marker": revision_marker,

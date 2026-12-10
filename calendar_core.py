@@ -248,6 +248,14 @@ def validate_title_template(value: str | None) -> str | None:
         raise DataError("title 模板格式无效") from exc
 
 
+def validate_calendar_name(value: str | None) -> str | None:
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > 120 or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise DataError("calendar_name 最多 120 个字符，不能包含控制字符")
+    return value
+
+
 def event_display_title(event: Event, mode: str = "full", title: str | None = None, include_game: bool = False) -> str:
     template = validate_title_template(title)
     if template is None:
@@ -312,8 +320,8 @@ def filter_events(events: list[Event], params: dict[str, list[str]], now: dateti
     ids = set(filter(None, first("ids").split(",")))
     query = first("q").strip().casefold()
     status = first("status", "all") or "all"
-    if status not in ("all", "ongoing", "upcoming", "ended"):
-        raise DataError("status 必须是 all、ongoing、upcoming 或 ended")
+    if status not in ("all", "ongoing", "upcoming", "ending_soon", "ended"):
+        raise DataError("status 必须是 all、ongoing、upcoming、ending_soon 或 ended")
     current = now or datetime.now(UTC)
 
     def matches_status(event: Event) -> bool:
@@ -323,6 +331,8 @@ def filter_events(events: list[Event], params: dict[str, list[str]], now: dateti
             return event.end_at() <= current
         if status == "upcoming":
             return event.start_at() > current
+        if status == "ending_soon":
+            return event.start_at() <= current < event.end_at() <= current + timedelta(hours=48)
         return event.start_at() <= current < event.end_at()
     try:
         lower = datetime.combine(date.fromisoformat(first("from")), time.min, CHINA) if first("from") else None

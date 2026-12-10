@@ -15,7 +15,7 @@ from pathlib import Path
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from calendar_core import DEFAULT_CALENDAR_NAME, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, TYPE_NAMES, UTC, filter_events, make_calendar, parse_time, validate_title_template
+from calendar_core import DEFAULT_CALENDAR_NAME, PROJECT_NAME, DataError, GAME_NAMES, SCOPE_NAMES, TYPE_NAMES, UTC, filter_events, make_calendar, parse_time, validate_calendar_name, validate_title_template
 from sources import SourceStore, load_config, required_statuses
 from shortcuts_api import shortcut_payload
 from miyoushe import live_config
@@ -41,6 +41,10 @@ def calendar_options(params: dict) -> tuple[str, int]:
 
 def title_option(params: dict) -> str | None:
     return validate_title_template(params.get("title", [""])[0])
+
+
+def calendar_name_option(params: dict) -> str | None:
+    return validate_calendar_name(params.get("calendar_name", [""])[0])
 
 
 def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
@@ -147,6 +151,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                     return self.json(414, {"error": "筛选参数过长"})
                 mode, reminder = calendar_options(params)
                 title = title_option(params)
+                calendar_name = calendar_name_option(params)
                 all_events, statuses = store.snapshot()
                 required = required_statuses(statuses, params, official_only=path == "/api/shortcuts")
                 selected = filter_events(all_events, params)
@@ -164,7 +169,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                     # upsert feed treats them as a no-op rather than adding
                     # them to an existing calendar.
                     write_events = [event for event in selected if event.end_at() > datetime.now(UTC)]
-                    return self.json(200, shortcut_payload(write_events, mode, store.demo, title))
+                    return self.json(200, shortcut_payload(write_events, mode, store.demo, title, calendar_name))
                 if path == "/api/events":
                     games = {**GAME_NAMES, **{e.game: e.game_name for e in all_events}}
                     return self.json(200, {
@@ -178,7 +183,7 @@ def handler_for(store: SourceStore, lifetime: BrowserLifetime | None = None):
                 # A partial calendar would remove another source's existing Apple events.
                 if any(not source["available"] for source in required):
                     return self.send(503, b'{"error":"Calendar source unavailable; retry later"}', extra={"Retry-After": self.retry_delay(required)})
-                name = store.config.get("calendar_name", DEFAULT_CALENDAR_NAME)
+                name = calendar_name or store.config.get("calendar_name", DEFAULT_CALENDAR_NAME)
                 body = make_calendar(selected, name + (" · 示例" if store.demo else ""), mode, reminder, title)
                 etag = '"' + hashlib.sha256(body).hexdigest() + '"'
                 headers = {"ETag": etag, "Cache-Control": "private, max-age=60", "X-Calendar-Stale": str(any(s["stale"] for s in required)).lower()}

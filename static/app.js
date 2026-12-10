@@ -7,7 +7,7 @@ const GAME_ICON_IDS = new Set(["genshin", "hsr", "zzz", "hi3", "tot", "xbyd"]);
 const TYPE_NAMES = { event: "限时活动", banner: "卡池 / 祈愿", login: "登录 / 签到", challenge: "挑战 / 关卡",
   livestream: "直播 / 前瞻", giveaway: "抽奖 / 福利", contest: "创作 / 征集 / 赛事", version: "版本 / 维护" };
 const SCOPE_NAMES = { in_game: "游戏内", social: "社媒 / 社区", web: "网页活动", offline: "线下活动", unknown: "未分类" };
-const STATUS_NAMES = { all: "全部状态", ongoing: "进行中", upcoming: "即将开始", ended: "已结束" };
+const STATUS_NAMES = { all: "全部状态", ongoing: "进行中", upcoming: "即将开始", ended: "已结束", ending_soon: "48 小时内截止" };
 const state = { events: [], games: new Set(Object.keys(GAME_NAMES)), types: new Set(), typeInitialized: false,
   scopes: new Set(Object.keys(SCOPE_NAMES)),
   month: null, today: "", available: false, fresh: false, demo: false, publicBase: "", loaded: false, loading: true, limit: 50,
@@ -77,7 +77,7 @@ function firstFilters() {
   const query = $("search").value.trim().toLocaleLowerCase();
   const now = Date.now();
   return state.events.filter((event) => state.games.has(event.game) && state.types.has(event.category) && state.scopes.has(event.scope || "unknown") &&
-    (state.status === "all" || eventStatus(event, now) === state.status) &&
+    matchesStatus(event, now) &&
     (state.completion === "all" || (state.completion === "done") === state.completed.has(event.uid)) &&
     (!query || `${event.title} ${event.description} ${event.game_name}`.toLocaleLowerCase().includes(query)));
 }
@@ -94,10 +94,15 @@ function visibleEvents() {
   const lower = $("date-from").value ? dayAt($("date-from").value) : -Infinity;
   const upper = $("date-to").value ? dayAt($("date-to").value) + 86400000 : Infinity;
   const now = Date.now();
-  return firstFilters().filter((event) => overlaps(event, lower, upper) && (state.status === "all" || eventStatus(event, now) === state.status));
+  return firstFilters().filter((event) => overlaps(event, lower, upper));
 }
 function eventStatus(event, now = Date.now()) {
   return endAt(event) <= now ? "ended" : startAt(event) > now ? "upcoming" : "ongoing";
+}
+function matchesStatus(event, now) {
+  if (state.status === "all") return true;
+  if (state.status === "ending_soon") return eventStatus(event, now) === "ongoing" && endAt(event) - now <= 48 * 3600000;
+  return eventStatus(event, now) === state.status;
 }
 function requiredSources(sources, officialOnly = false) {
   const selected = sources.filter((source) => !source.game || state.games.has(source.game));
@@ -123,6 +128,8 @@ function paramsFor(subscribe = false) {
   const params = new URLSearchParams({ games: [...state.games].sort().join(","), types: [...state.types].sort().join(","),
     scopes: [...state.scopes].sort().join(","),
     mode: $("calendar-mode").value, reminder: $("reminder").value });
+  const calendarName = $("calendar-name").value.trim();
+  if (calendarName) params.set("calendar_name", calendarName);
   const title = $("event-title").value.trim();
   if (title) params.set("title", title);
   if (!subscribe) {
@@ -669,7 +676,7 @@ async function load() {
 }
 function savePreferences() {
   // Keep the legacy storage key so a display-name change preserves selections.
-  try { localStorage.setItem("youqi-preferences", JSON.stringify({ version: 2, games: [...state.games], types: [...state.types], scopes: [...state.scopes], mode: $("calendar-mode").value, reminder: $("reminder").value, title: $("event-title").value, sort: $("event-sort").value })); } catch { /* Private browsing may disable storage. */ }
+  try { localStorage.setItem("youqi-preferences", JSON.stringify({ version: 4, games: [...state.games], types: [...state.types], scopes: [...state.scopes], mode: $("calendar-mode").value, reminder: $("reminder").value, calendar_name: $("calendar-name").value, title: $("event-title").value, sort: $("event-sort").value, status: state.status, completion: state.completion })); } catch { /* Private browsing may disable storage. */ }
 }
 function restorePreferences() {
   try {
@@ -687,9 +694,30 @@ function restorePreferences() {
     if (Array.isArray(saved.scopes)) state.scopes = new Set(saved.scopes.filter((s) => Object.hasOwn(SCOPE_NAMES, s)));
     if (["full", "start", "end"].includes(saved.mode)) $("calendar-mode").value = saved.mode;
     if (["0", "15", "60", "1440"].includes(saved.reminder)) $("reminder").value = saved.reminder;
+    if (typeof saved.calendar_name === "string" && saved.calendar_name.length <= 120) $("calendar-name").value = saved.calendar_name;
     if (typeof saved.title === "string" && saved.title.length <= 120) $("event-title").value = saved.title;
     if (["start", "end"].includes(saved.sort)) $("event-sort").value = saved.sort;
+    if (Object.hasOwn(STATUS_NAMES, saved.status)) state.status = saved.status;
+    if (["all", "pending", "done"].includes(saved.completion)) state.completion = saved.completion;
   } catch { /* Corrupt preferences should not break the tool. */ }
+}
+function restoreViewFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const list = (key) => params.get(key)?.split(",").filter(Boolean);
+  const games = list("games");
+  const types = list("types");
+  const scopes = list("scopes")?.filter((scope) => Object.hasOwn(SCOPE_NAMES, scope));
+  if (games) state.games = new Set(games.filter((game) => Object.hasOwn(GAME_NAMES, game)));
+  if (types) { state.types = new Set(types); state.typeInitialized = true; }
+  if (scopes) state.scopes = new Set(scopes);
+  if (params.has("q")) $("search").value = params.get("q").slice(0, 200);
+  for (const [key, id] of [["from", "date-from"], ["to", "date-to"]]) {
+    const value = params.get(key);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value || "")) $(id).value = value;
+  }
+  if (Object.hasOwn(STATUS_NAMES, params.get("status"))) state.status = params.get("status");
+  if (["all", "pending", "done"].includes(params.get("completion"))) state.completion = params.get("completion");
+  if (["start", "end"].includes(params.get("sort"))) $("event-sort").value = params.get("sort");
 }
 
 state.today = chinaDay(Date.now());
@@ -699,6 +727,7 @@ $("today-month").textContent = `${year} / ${String(month).padStart(2, "0")}`;
 $("today-number").textContent = String(day).padStart(2, "0");
 $("today-weekday").textContent = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", weekday: "long" }).format(new Date());
 restorePreferences();
+restoreViewFromUrl();
 loadCompleted();
 for (const [id, values] of [["edit-event-category", TYPE_NAMES], ["edit-event-scope", SCOPE_NAMES]]) {
   for (const [value, label] of Object.entries(values)) $(id).append(new Option(label, value));
@@ -721,7 +750,7 @@ $("current-month").addEventListener("click", () => {
 $("refresh").addEventListener("click", load);
 $("retry-load").addEventListener("click", load);
 for (const id of ["search", "date-from", "date-to"]) $(id).addEventListener("input", render);
-for (const id of ["calendar-mode", "reminder", "event-title"]) $(id).addEventListener("change", () => { render(); savePreferences(); });
+for (const id of ["calendar-mode", "reminder", "calendar-name", "event-title"]) $(id).addEventListener("change", () => { render(); savePreferences(); });
 $("clear-filters").addEventListener("click", () => { for (const id of ["search", "date-from", "date-to"]) $(id).value = ""; render(); });
 $("reset-all").addEventListener("click", resetFilters);
 for (const [id, scopes] of [["scope-all", Object.keys(SCOPE_NAMES)], ["scope-in-game", ["in_game"]], ["scope-social", ["social"]], ["select-scopes", Object.keys(SCOPE_NAMES)]]) {
@@ -734,9 +763,29 @@ for (const [id, days] of [["date-today", 0], ["date-week", 6]]) $(id).addEventLi
   const [y, m] = today.split("-").map(Number);
   state.month = new Date(Date.UTC(y, m - 1, 1)); state.calendarFocus = today; render();
 });
-  for (const button of $("status-options").querySelectorAll("button")) button.addEventListener("click", () => { state.status = button.dataset.status; render(); });
-  for (const button of $("completion-options").querySelectorAll("button")) button.addEventListener("click", () => { state.completion = button.dataset.completion; render(); });
+  for (const button of $("status-options").querySelectorAll("button")) button.addEventListener("click", () => { state.status = button.dataset.status; render(); savePreferences(); });
+  for (const button of $("completion-options").querySelectorAll("button")) button.addEventListener("click", () => { state.completion = button.dataset.completion; render(); savePreferences(); });
 $("event-sort").addEventListener("change", () => { renderEvents(); savePreferences(); });
+$("copy-view-url").addEventListener("click", async () => {
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  const params = new URLSearchParams({
+    games: [...state.games].sort().join(","), types: [...state.types].sort().join(","),
+    scopes: [...state.scopes].sort().join(","), status: state.status,
+    completion: state.completion, sort: $("event-sort").value
+  });
+  if ($("search").value.trim()) params.set("q", $("search").value.trim().slice(0, 200));
+  if ($("date-from").value) params.set("from", $("date-from").value);
+  if ($("date-to").value) params.set("to", $("date-to").value);
+  url.search = params.toString();
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $("action-feedback").textContent = "已复制当前视图链接，可在其他设备打开。";
+  } catch {
+    window.prompt("复制当前视图链接", url.href);
+  }
+});
 $("edit-event-cancel").addEventListener("click", () => $("edit-event-dialog").close());
 $("edit-event-dialog").addEventListener("close", () => {
   if (correctionReturnFocus?.isConnected) correctionReturnFocus.focus({ preventScroll: true });
